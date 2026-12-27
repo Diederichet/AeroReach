@@ -235,7 +235,7 @@ main {
       rgba(22, 48, 44, 0.53) 42%,
       rgba(20, 42, 34, 0.01) 74%
     ),
-    url("./assets/foothills.jpg");
+    url("./assets/blue-ridge.jpg");
   background-size: cover;
   background-position: center 52%;
   min-height: 190px;
@@ -246,6 +246,16 @@ main {
 .hero-copy {
   padding: 28px 34px;
   max-width: 68%;
+}
+.hero-credit {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  color: white;
+  background: #17332ed9;
+  border-radius: 3px;
+  padding: 2px 6px;
+  font-size: 10px;
 }
 .eyebrow {
   font-size: 10px;

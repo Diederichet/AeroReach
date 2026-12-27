@@ -61,6 +61,27 @@ test("navigates the catalog, comparison, library and methodology", async ({
       .click();
   }
   await go("Destination explorer");
+  const sort = page.getByLabel("Sort by");
+  const distances = () =>
+    page.locator(".results .airport-row b").allTextContents();
+  const nearest = (await distances())[0];
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await sort.selectOption("furthest");
+  await expect(page.getByRole("button", { name: "Previous" })).toBeDisabled();
+  const descending = (await distances()).map(parseFloat);
+  expect(descending).toEqual([...descending].sort((a, b) => b - a));
+  expect(descending[0]).toBeGreaterThan(parseFloat(nearest!));
+  await sort.selectOption("popularity");
+  const counts = await page
+    .locator(".results .airport-row small")
+    .allTextContents();
+  const reported = counts.map((label) =>
+    Number(label.match(/· (\d+) OurAirports comments?$/)?.[1]),
+  );
+  expect(reported[0]).toBeGreaterThan(0);
+  expect(reported).toEqual([...reported].sort((a, b) => b - a));
+  await sort.selectOption("name");
+  await expect(page.getByRole("status")).toContainText("A–Z");
   await page.getByLabel("Filter destinations").fill("KGYH");
   await page.getByRole("button", { name: /KGYH.*Donaldson/ }).click();
   await expect(page.getByRole("dialog")).toBeVisible();

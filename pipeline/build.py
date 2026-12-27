@@ -14,7 +14,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "https://ourairports.com/data/"
-SOURCES = ("airports.csv", "runways.csv")
+SOURCES = ("airports.csv", "runways.csv", "airport-comments.csv")
 
 
 def number(value, *, integer=False):
@@ -47,8 +47,14 @@ def runway_summary(rows):
 
 
 def transform(directory, regions, retrieved):
-    tables = [pd.read_csv(directory / name, dtype=str, keep_default_na=False) for name in SOURCES]
-    airports, runways = tables
+    airports = pd.read_csv(directory / "airports.csv", dtype=str, keep_default_na=False)
+    runways = pd.read_csv(directory / "runways.csv", dtype=str, keep_default_na=False)
+    comments = pd.read_csv(directory / "airport-comments.csv", dtype=str, keep_default_na=False,
+                           skipinitialspace=True, usecols=["id", "airportRef"])
+    validate_ids(comments, "id")
+    if comments["airportRef"].eq("").any():
+        raise ValueError("Missing airportRef in comments")
+    comment_counts = Counter(comments["airportRef"])
     validate_ids(airports, "id")
     validate_ids(airports, "ident")
     validate_ids(runways, "id")
@@ -71,16 +77,17 @@ def transform(directory, regions, retrieved):
             "gps": row.gps_code or None, "iata": row.iata_code or None, "local": row.local_code or None,
             "name": row.name, "lat": lat, "lon": lon, "elevationFt": number(row.elevation_ft, integer=True),
             "municipality": row.municipality or None, "region": row.iso_region, "country": row.iso_country,
-            "type": row.type, **runway_summary(grouped.get(row.id, [])),
+            "type": row.type, "commentCount": comment_counts[row.id], **runway_summary(grouped.get(row.id, [])),
         })
     return {"meta": {
-        "schemaVersion": 1, "source": "OurAirports", "retrieved": retrieved,
+        "schemaVersion": 2, "source": "OurAirports", "retrieved": retrieved,
         "inputs": [{"url": BASE + name, "sha256": hashlib.sha256((directory / name).read_bytes()).hexdigest()}
                    for name in SOURCES],
         "regions": sorted(regions), "count": len(records),
         "byRegion": dict(sorted(Counter(r["region"] for r in records).items())),
         "byType": dict(sorted(Counter(r["type"] for r in records).items())),
-        "inputAirportRows": len(airports), "inputRunwayRows": len(runways),
+        "inputAirportRows": len(airports), "inputRunwayRows": len(runways), "inputCommentRows": len(comments),
+        "matchedCommentRows": sum(r["commentCount"] for r in records),
         "matchedRunwayRows": len(relevant), "missingElevation": sum(r["elevationFt"] is None for r in records),
         "withoutReportedLength": sum(r["longestFt"] is None for r in records),
         "notCollected": ["fuelAvailability", "publicAccess", "operatingHours", "suitability"],
@@ -91,7 +98,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=ROOT / "pipeline/regions.json")
     source = parser.add_mutually_exclusive_group()
-    source.add_argument("--input-dir", type=Path, help="Read an archived pair of CSVs instead of downloading")
+    source.add_argument("--input-dir", type=Path, help="Read archived airport, runway and comment CSVs instead of downloading")
     source.add_argument("--replay", action="store_true", help="Download and verify the pinned release inputs")
     parser.add_argument("--retrieved", type=date.fromisoformat, help="Actual UTC retrieval date of archived inputs")
     parser.add_argument("--output", type=Path, default=ROOT / "public/data/airports.json")

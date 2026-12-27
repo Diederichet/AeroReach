@@ -11,7 +11,7 @@ export const staticRepository: AirportRepository = {
     if (!response.ok) throw new Error("Airport snapshot unavailable");
     const data: Snapshot = await response.json();
     if (
-      data.meta?.schemaVersion !== 1 ||
+      data.meta?.schemaVersion !== 2 ||
       !Array.isArray(data.airports) ||
       !data.airports.length ||
       data.meta.count !== data.airports.length

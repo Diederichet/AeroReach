@@ -1,4 +1,4 @@
-# Airport snapshot · schema 1
+# Airport snapshot · schema 2
 
 The root contains `meta` and an `airports` array sorted by OurAirports ident. Source metadata is shared by every record rather than repeated. Coordinates are decimal degrees; lengths and elevations are feet.
 
@@ -12,6 +12,7 @@ The root contains `meta` and an `airports` array sorted by OurAirports ident. So
 | elevationFt            | Source elevation_ft; zero and negative elevations are valid                               | null                                                                               |
 | municipality           | Source municipality, not a reverse geocode                                                | null                                                                               |
 | country, region        | iso_country and iso_region; source codes retained for expansion                           | Required                                                                           |
+| commentCount           | Number of published OurAirports comment records with airportRef equal to this airport ID. | 0 means no matching comments, not no visitors or flights.                          |
 | runwayCount            | Count of matching runway rows explicitly marked closed = 0                                | 0 means no qualifying **records**                                                  |
 | longestFt              | Maximum reported length_ft among those rows                                               | null if no qualifying length                                                       |
 | surfaces               | Sorted unique nonblank surface strings from those rows                                    | [] means no reported surface                                                       |
@@ -19,15 +20,16 @@ The root contains `meta` and an `airports` array sorted by OurAirports ident. So
 
 No per-airport values for fuel availability, public access, operating hours or suitability are collected. These are explicitly listed as uncollected in release metadata and shown as unknown in airport details.
 
-| Metadata                                | Meaning                                                                                  |
-| --------------------------------------- | ---------------------------------------------------------------------------------------- |
-| schemaVersion, source, retrieved        | Integer contract version; OurAirports; UTC date the CSV pair was retrieved (YYYY-MM-DD). |
-| inputs                                  | Source URLs and SHA-256 hashes of the exact CSV bytes.                                   |
-| regions, count                          | Configured region codes (empty means global); number of emitted airport records.         |
-| byRegion, byType                        | Counts by actual source region and type.                                                 |
-| inputAirportRows, inputRunwayRows       | Global source row counts before filtering.                                               |
-| matchedRunwayRows                       | Runways matching selected airport IDs, before closure filtering.                         |
-| missingElevation, withoutReportedLength | Emitted airports missing an elevation or qualifying runway length.                       |
-| notCollected                            | Attributes deliberately outside the source contract.                                     |
+| Metadata                                            | Meaning                                                                                     |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| schemaVersion, source, retrieved                    | Integer contract version; OurAirports; UTC date the input CSVs were retrieved (YYYY-MM-DD). |
+| inputs                                              | Source URLs and SHA-256 hashes of the exact CSV bytes.                                      |
+| regions, count                                      | Configured region codes (empty means global); number of emitted airport records.            |
+| byRegion, byType                                    | Counts by actual source region and type.                                                    |
+| inputAirportRows, inputRunwayRows, inputCommentRows | Global source row counts before filtering.                                                  |
+| matchedCommentRows                                  | Number of comment records linked to the selected airports.                                  |
+| matchedRunwayRows                                   | Runways matching selected airport IDs, before closure filtering.                            |
+| missingElevation, withoutReportedLength             | Emitted airports missing an elevation or qualifying runway length.                          |
+| notCollected                                        | Attributes deliberately outside the source contract.                                        |
 
 UI identifiers prefer reported ICAO then source ident for display; original fields remain visible in the detail dialog. Changing that label never changes the join key.

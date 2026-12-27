@@ -3,7 +3,7 @@
 AeroReach separates the **build-time data plane** from the **browser application**. The only required runtime origin is a static file host. There is no server-side simulation or user account.
 
 ```text
-OurAirports CSV pair → pandas validation / regional filter / runway aggregation
+OurAirports CSVs → pandas validation / regional filter / runway and comment aggregation
                      → one versioned JSON snapshot (records + release metadata)
                      → static repository adapter → React workspace
                                                      ├─ airport detail / map

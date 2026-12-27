@@ -12,11 +12,15 @@ import {
   aircraft,
   primaryCode,
   regionName,
-  searchAirports,
   type Airport,
   type Snapshot,
 } from "../domain/models";
 import { distanceNm } from "../geo/distance";
+import {
+  destinationOrders,
+  rankDestinations,
+  type DestinationOrder,
+} from "../domain/destinations";
 import { estimate } from "../simulation/estimate";
 import { feet, fmt, Facts, location } from "./ui";
 const CostChart = lazy(() => import("./CostChart"));
@@ -194,17 +198,20 @@ export function Explorer({
 }) {
   const [q, setQ] = useState(""),
     [hours, setHours] = useState("1"),
+    [order, setOrder] = useState<DestinationOrder>("nearest"),
     [id, setId] = useState(aircraft[1]!.id),
     [page, setPage] = useState(0);
   const profile = aircraft.find((p) => p.id === id)!;
   const rows = useMemo(
     () =>
-      searchAirports(airports, q)
-        .filter((a) => a.id !== origin.id && a.type.endsWith("_airport"))
-        .map((a) => ({ a, nm: distanceNm(origin, a) }))
-        .filter((r) => r.nm <= Number(hours) * profile.knots)
-        .sort((a, b) => a.nm - b.nm),
-    [airports, q, origin, hours, profile],
+      rankDestinations(
+        airports,
+        origin,
+        q,
+        Number(hours) * profile.knots,
+        order,
+      ),
+    [airports, origin, q, hours, profile, order],
   );
   const maxPage = Math.max(0, Math.ceil(rows.length / 20) - 1),
     current = Math.min(page, maxPage);
@@ -257,6 +264,22 @@ export function Explorer({
               ))}
             </select>
           </label>
+          <label>
+            Sort by
+            <select
+              value={order}
+              onChange={(e) => {
+                setOrder(e.target.value as DestinationOrder);
+                setPage(0);
+              }}
+            >
+              {Object.entries(destinationOrders).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
         <label className="search">
           <Search size={18} />
@@ -272,8 +295,14 @@ export function Explorer({
         </label>
         <p className="muted" role="status">
           {fmt(rows.length)} destinations within {Number(hours) * profile.knots}{" "}
-          NM · nearest first
+          NM · {destinationOrders[order]}
         </p>
+        {order === "popularity" && (
+          <small>
+            Counts published OurAirports comments, not visits or ratings. Ties
+            show nearer airports first.
+          </small>
+        )}
         <div className="results">
           {rows.slice(current * 20, current * 20 + 20).map(({ a, nm }) => (
             <button
@@ -284,7 +313,11 @@ export function Explorer({
               <span className="code">{primaryCode(a)}</span>
               <span>
                 <strong>{a.name}</strong>
-                <small>{location(a)}</small>
+                <small>
+                  {location(a)}
+                  {order === "popularity" &&
+                    ` · ${fmt(a.commentCount)} OurAirports ${a.commentCount === 1 ? "comment" : "comments"}`}
+                </small>
               </span>
               <b>{nm.toFixed(1)} NM</b>
             </button>
@@ -388,6 +421,11 @@ export function Methodology({ data }: { data: Snapshot }) {
           test is implied. Winds, routing, climb, descent, and non-fuel costs
           are not modeled.
         </p>
+        <p>
+          Popularity ranks airports by the number of comments in the OurAirports
+          snapshot. A zero means no matching comments, not zero flights.
+          Distance breaks ties.
+        </p>
         <h2>Cartography</h2>
         <p>
           Street map ©{" "}
@@ -395,8 +433,16 @@ export function Methodology({ data }: { data: Snapshot }) {
             OpenStreetMap contributors
           </a>
           . Regional atlas: public-domain{" "}
-          <a href="https://www.naturalearthdata.com/">Natural Earth</a>.
-          Overview photograph is an AI-generated illustration.
+          <a href="https://www.naturalearthdata.com/">Natural Earth</a>. Banner:{" "}
+          <a href="https://commons.wikimedia.org/wiki/File:Views_of_the_Blue_Mountains.jpg">
+            Views of the Blue Mountains
+          </a>
+          , photographed in Cleveland, South Carolina, by Thomas Kirchel.
+          Displayed cropped with a contrast overlay under{" "}
+          <a href="https://creativecommons.org/licenses/by-sa/4.0/">
+            CC BY-SA 4.0
+          </a>
+          .
         </p>
       </section>
     </>

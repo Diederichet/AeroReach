@@ -74,6 +74,12 @@ export function Overview({
             Explore your region, compare aircraft, and simulate your next trip.
           </p>
         </div>
+        <a
+          className="hero-credit"
+          href="https://commons.wikimedia.org/wiki/File:Views_of_the_Blue_Mountains.jpg"
+        >
+          Cleveland, SC · Photo by Thomas Kirchel
+        </a>
       </section>
       <div className="stats">
         {stats.map(({ icon: Icon, ...s }) => (

@@ -8,6 +8,10 @@ import {
 } from "../../src/domain/models";
 import { distanceNm } from "../../src/geo/distance";
 import { estimate } from "../../src/simulation/estimate";
+import {
+  rankDestinations,
+  type DestinationOrder,
+} from "../../src/domain/destinations";
 const data: Snapshot = JSON.parse(
   readFileSync("public/data/airports.json", "utf8"),
 );
@@ -54,6 +58,48 @@ describe("bundled catalog", () => {
     expect(chooseDeparture(data.airports.slice(0, 1), null)).toBe(
       data.airports[0],
     );
+  });
+});
+describe("destination ordering", () => {
+  const origin = {
+    ...data.airports[0]!,
+    id: 1,
+    lat: 0,
+    lon: 0,
+    type: "small_airport",
+  };
+  const near = { ...origin, id: 2, lon: 0.1, name: "Zulu", commentCount: 0 };
+  const middle = { ...origin, id: 3, lon: 0.2, name: "Bravo", commentCount: 2 };
+  const far = { ...origin, id: 4, lon: 0.3, name: "Alpha", commentCount: 2 };
+  const records = [
+    origin,
+    far,
+    near,
+    middle,
+    { ...far, id: 5, type: "heliport" },
+    { ...far, id: 6, lon: 2 },
+    { ...near, id: 7, type: "closed" },
+  ];
+  it.each<[DestinationOrder, number[]]>([
+    ["nearest", [2, 3, 4]],
+    ["furthest", [4, 3, 2]],
+    ["name", [4, 3, 2]],
+    ["popularity", [3, 4, 2]],
+  ])("orders all eligible results by %s", (order, expected) => {
+    expect(
+      rankDestinations(records, origin, "", 20, order).map((r) => r.a.id),
+    ).toEqual(expected);
+  });
+  it("filters by search and breaks complete ties by stable airport ID", () => {
+    expect(
+      rankDestinations(
+        [{ ...near, id: 9 }, middle, near],
+        origin,
+        "Zulu",
+        20,
+        "popularity",
+      ).map((r) => r.a.id),
+    ).toEqual([2, 9]);
   });
 });
 describe("distance and cruise arithmetic", () => {

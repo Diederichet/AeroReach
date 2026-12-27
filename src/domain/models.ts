@@ -14,6 +14,7 @@ export interface Airport {
   country: string;
   type: string;
   runwayCount: number;
+  commentCount: number;
   longestFt: number | null;
   surfaces: string[];
   lighted: boolean | null;

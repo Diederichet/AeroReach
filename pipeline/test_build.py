@@ -33,9 +33,13 @@ class RunwayTests(unittest.TestCase):
             first = "1,TEST,,,,,Test facility,12,34,,,XX-A,XX,small_airport\n"
             second = "2,OTHER,,,,,Other facility,12,35,,,XX-B,XX,heliport\n"
             (root / "airports.csv").write_text(header + first + second)
+            (root / "airport-comments.csv").write_text('"id", "airportRef"\n20,1\n21,1\n22,9\n')
             (root / "runways.csv").write_text("id,airport_ref,airport_ident,length_ft,surface,lighted,closed\n8,1,OLD-CODE,2500,GRS,0,0\n9,2,TEST,9000,ASPH,1,0\n")
             snapshot = transform(root, ["XX-A"], "2026-01-02")
             row, = snapshot["airports"]
+            self.assertEqual(row["commentCount"], 2)
+            self.assertEqual(snapshot["meta"]["matchedCommentRows"], 2)
+            self.assertEqual(transform(root, ["XX-B"], "2026-01-02")["airports"][0]["commentCount"], 0)
             self.assertEqual(row["longestFt"], 2500)
             self.assertIsNone(row["elevationFt"])
             self.assertIsNone(row["icao"])
@@ -47,5 +51,7 @@ class RunwayTests(unittest.TestCase):
 
     def test_bundled_snapshot_has_provenance(self):
         snapshot = json.loads((ROOT / "public/data/airports.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(snapshot["meta"]["inputs"]), 2)
+        self.assertEqual(len(snapshot["meta"]["inputs"]), 3)
+        self.assertEqual(snapshot["meta"]["schemaVersion"], 2)
+        self.assertEqual(sum(row["commentCount"] for row in snapshot["airports"]), snapshot["meta"]["matchedCommentRows"])
         self.assertEqual(sum(snapshot["meta"]["byType"].values()), len(snapshot["airports"]))

@@ -1,48 +1,54 @@
-# AeroReach
+﻿# AeroReach
 
-A static general aviation travel simulator and geographic accessibility workspace, starting in Upstate South Carolina. **Educational only—not for operational flight planning or navigation.**
+**How far does an hour in a small airplane take you from Pickens County, South Carolina?** AeroReach explores that question by combining a regional airport inventory with three simple aircraft profiles. Change the departure, cruise speed, or time budget and see which destinations fall within reach. Then compare what the same trip would cost in time and fuel.
 
-## Run locally
+AeroReach is an educational travel simulator, **not an operational flight-planning or navigation tool**.
 
-Use Node 22.14+ and npm. No API key, Python installation, or live airport-data download is needed for the frontend.
+## A flight from Pickens to Asheville
 
-```sh
-npm ci
-npm run dev
-```
+Start at **KLQK** (Pickens County Airport) and choose **KAVL** (Asheville Regional Airport). The airports are **38.4 nautical miles** apart along a great circle. In the four-seat tourer scenario, a constant **125 kt** cruise covers that distance in **18.4 minutes**. At **9 US gal/h**, that is about **2.8 US gal**, or **$16.58** at the example price of $6 per gallon. The cost uses unrounded fuel consumption.
 
-Open the local URL printed by Vite. The airport snapshot ships with the app. Street tiles are fetched on demand; if unavailable, the map switches to a local, lower-detail regional atlas.
+The trip simulator answers a question about one pair of airports. The destination explorer turns it around: _given the aircraft and an hour, which airports can I reach?_ At 125 kt, the distance budget is 125 NM. In the bundled snapshot, **443** other fixed-wing airport records meet that condition from KLQK. That is a geographic count, not a claim that 443 airports accept visitors or that this aircraft could land at them.
 
-## What works
+## Reading the explorer
 
-| View                  | Capability                                                                                                                                 |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Overview              | Map centered on KLQK on first use, searchable facility inventory, detailed airport records and a persistent departure preference.          |
-| Trip simulator        | Select two airports, an illustrative aircraft and fuel price; calculate great-circle distance, cruise time, US gallons and fuel-only cost. |
-| Destination explorer  | Filter fixed-wing airports by search text and modeled time budget; browse by distance and inspect source details.                          |
-| Aircraft comparison   | Compare all profiles for the same route, with a fuel-cost chart and accessible numerical table.                                            |
-| Aircraft library      | Inspect the three generic cruise-speed and fuel-burn assumptions.                                                                          |
-| Methodology & sources | Inspect regional counts, provenance, reporting conventions and model exclusions.                                                           |
+Search by code, airport name, municipality, or state. Sorting rearranges the **entire filtered set** before pagination; it never changes the time budget or adds destinations.
 
-The initial snapshot has **5,516 records in 10 states**; this includes closed facilities, heliports and other non-airplane facility types. Inventory size is not a count of usable destinations.
+| Sort                       | What it tells you                                                                                                                                                                                  |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Nearest first              | Which airports are closest to the departure by great-circle distance.                                                                                                                              |
+| Furthest first             | Which airports lie closest to the outer edge of the selected budget.                                                                                                                               |
+| Popularity: most discussed | Which airports have the most published OurAirports comments. Only 36 of the 443 records in the example above have any comments. Zero means no matching comments in this snapshot, not no visitors. |
+| Airport name: A–Z          | How to browse the same set by name rather than by geography.                                                                                                                                       |
 
-## Refresh or reproduce airport data
+Popularity is **discussion volume**, not a rating, passenger count, or measure of pilot traffic. For equal counts, nearer airports appear first. The map, explorer, and comparison views all use the same departure and source inventory.
 
-Python 3.13 is the tested ingestion runtime. From the repository root, create and activate an isolated environment (`python -m venv .venv`, then `.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` on macOS/Linux).
+## How the estimates work
 
-```sh
-python -m pip install -r pipeline/requirements.txt
-python pipeline/build.py --replay
-```
+1. **Measure distance.** Use the haversine formula on airport coordinates with a mean Earth radius of 6,371,008.8 m. Convert metres to nautical miles using 1 NM = 1,852 m.
+2. **Calculate cruise time.** Divide distance in NM by the profile's cruise speed in knots to get hours. For reachability, include airports where distance ≤ speed × budget in hours.
+3. **Estimate fuel and cost.** Multiply cruise hours by the profile's fuel burn, then multiply US gallons by the scenario price in USD/US gal. Round only for display.
 
-Replay downloads the immutable public OurAirports revision in [the snapshot lock](pipeline/snapshot.lock.json), verifies both SHA-256 digests and uses the recorded retrieval date. With the checked-in region configuration it reproduces [the bundled JSON](public/data/airports.json).
+The three profiles are illustrative, not manufacturer performance specifications. The model omits wind, terrain, routing restrictions, taxi, climb, descent, reserves, fuel capacity, and non-fuel costs. These omissions matter particularly on short routes like Pickens–Asheville: **cruise time is not gate-to-gate time**.
 
-- **Latest source:** `python pipeline/build.py` fetches the current CSVs directly. Before committing a release refresh, verify/update the archive revision, hashes and date in the lock and rerun replay.
-- **Local archive:** `python pipeline/build.py --input-dir data/raw --retrieved YYYY-MM-DD` reads both CSVs; supply the actual UTC download date, not today's date by default.
-- **Other regions:** edit [the region configuration](pipeline/regions.json), or pass `--config path/to/scope.json`. Use OurAirports ISO region codes; an empty list means all regions. Use `--output path/to/file.json` for experiments without replacing the release dataset.
-- Statistics, source URLs, hashes and retrieval date are in the snapshot's `meta` object and are printed after each successful build.
+## Where the data comes from
 
-## Quality gates
+The [OurAirports public datasets](https://ourairports.com/data/) provide airport locations, runways, and community comments. A [Python/pandas pipeline](pipeline/build.py) filters by [configured regions](pipeline/regions.json) and matches runways and comments by numeric airport ID, not by names or guessed codes. Only explicitly non-closed runway records contribute to runway length, surfaces, or lighting. Comment records contribute a count only; member names and comment text are not published by AeroReach.
+
+The [bundled snapshot](public/data/airports.json) covers **5,516 facilities in 10 southeastern states**, including heliports and closed facilities. Only small, medium, and large airport records are candidates in the explorer. Unknown runway facts stay unknown; the application does not infer fuel availability, public access, hours, or suitability. Each release keeps its source URLs, retrieval date, input hashes, and record counts alongside the data. See the [data dictionary](docs/data-dictionary.md) and [methodology](docs/methodology.md) for field definitions and interpretation.
+
+**Banner:** [Views of the Blue Mountains](https://commons.wikimedia.org/wiki/File:Views_of_the_Blue_Mountains.jpg), photographed by Thomas Kirchel in Cleveland, South Carolina. The resized photo and its cropped banner treatment are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+## Architecture and local use
+
+React and strict TypeScript run the simulation entirely in the browser. Leaflet displays the airport map; Recharts compares fuel costs. Interactive OpenStreetMap tiles have visible attribution, and a bundled Natural Earth atlas provides regional context when tiles are unavailable. No backend, API key, or live airport download is required. See [architecture](docs/architecture.md) and the [roadmap](docs/roadmap.md).
+
+With Node 22.14+ installed, run `npm ci` then `npm run dev`. To serve the production build, run `npm run build` then `npm run preview`.
+
+<details>
+<summary>Reproduce the data and verify a release</summary>
+
+For ingestion only, use a Python 3.13 virtual environment and install `pipeline/requirements.txt`. Run `python pipeline/build.py --replay` to reproduce the snapshot from [checksum-pinned inputs](pipeline/snapshot.lock.json). Omit `--replay` to refresh from current sources, or use `--input-dir PATH --retrieved YYYY-MM-DD` with all three archived CSVs. Override geography with `--config` and the destination with `--output`. An empty region list selects all regions. Verify a release refresh against its lock before committing it.
 
 ```sh
 npm run format:check
@@ -54,16 +60,6 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Playwright runs desktop and mobile Chromium against the production build under a repository subpath. `npm run preview` serves the build for local inspection. On a fresh Linux runner install browser dependencies with `npx playwright install --with-deps chromium`.
+Desktop and mobile browser tests exercise the production build under a repository subpath without third-party map tiles. The [GitHub Actions workflow](.github/workflows/pages.yml) verifies changes and deploys passing main-branch builds when GitHub Pages is configured to use Actions.
 
-## Deployment
-
-[GitHub Actions](.github/workflows/pages.yml) validates pull requests. A passing push to main (or manual main-branch run) publishes only the verified build to GitHub Pages. Set **Settings → Pages → Build and deployment → Source → GitHub Actions** in the repository. Relative assets and hash routes support project Pages URLs without server rewrites. No backend, accounts or database are required.
-
-## Engineering notes
-
-- [Architecture and boundaries](docs/architecture.md)
-- [Data dictionary](docs/data-dictionary.md)
-- [Methodology and limitations](docs/methodology.md)
-- [Development roadmap](docs/roadmap.md)
-- [Project conventions for contributors and agents](AGENTS.md)
+</details>
