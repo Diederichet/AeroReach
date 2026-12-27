@@ -8,8 +8,9 @@ OurAirports CSVs → pandas validation / regional filter / runway and comment ag
                      → static repository adapter → React workspace
                                                      ├─ airport detail / map
                                                      ├─ great-circle geometry
-                                                     │    └─ cruise model → results / chart
-                                                     └─ optional departure preference
+                                                     │    ├─ cruise baseline → explorer / comparison
+                                                     │    └─ trip engine → leg results / activity ledger
+                                                     └─ local departure, aircraft and itinerary storage
 ```
 
 | Boundary                                                                         | Role                                                                                                                                                                                                                |
@@ -22,6 +23,8 @@ OurAirports CSVs → pandas validation / regional filter / runway and comment ag
 | [UI](../src/ui) · [composition root](../src/App.tsx)                             | React controls session state, hash navigation, data loading/retry and dialogs. Leaflet owns projection and the viewport; Recharts loads on demand for the comparison view.                                          |
 
 ## Runtime behavior
+
+The [trip engine](../src/simulation/trip.ts) accepts an itinerary, a versioned [aircraft profile](../src/domain/profiles.ts), and an identifier-to-coordinate index. It has no dependency on React, storage, Leaflet, or the release snapshot. The [trip library](../src/storage/trips.ts) is separate from the departure preference and saves aircraft assumptions alongside each named itinerary. The [export adapter](../src/integrations/tripExport.ts) serializes the calculated ledger without recalculating display-rounded numbers.
 
 The snapshot is fetched once per normal session and held in memory. No live CSV parsing or location permission is required. Name, city, state and code searches are case-insensitive. Lookup dialogs cap the rendered result list while querying the full inventory. Explorer paginates sorted results. Closed records remain inspectable through search but are not drawn as ordinary map pins. Map pins are decluttered by viewport grid; the complete dataset is never reduced by that visual decision.
 

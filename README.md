@@ -8,7 +8,13 @@ AeroReach is an educational travel simulator, **not an operational flight-planni
 
 Start at **KLQK** (Pickens County Airport) and choose **KAVL** (Asheville Regional Airport). The airports are **38.4 nautical miles** apart along a great circle. In the four-seat tourer scenario, a constant **125 kt** cruise covers that distance in **18.4 minutes**. At **9 US gal/h**, that is about **2.8 US gal**, or **$16.58** at the example price of $6 per gallon. The cost uses unrounded fuel consumption.
 
-The trip simulator answers a question about one pair of airports. The destination explorer turns it around: _given the aircraft and an hour, which airports can I reach?_ At 125 kt, the distance budget is 125 NM. In the bundled snapshot, **443** other fixed-wing airport records meet that condition from KLQK. That is a geographic count, not a claim that 443 airports accept visitors or that this aircraft could land at them.
+That example is the still-air baseline in Aircraft Comparison. The destination explorer turns it around: _given the aircraft and an hour, which airports can I reach?_ At 125 kt, the distance budget is 125 NM. In the bundled snapshot, **443** other fixed-wing airport records meet that condition from KLQK. That is a geographic count, not a claim that 443 airports accept visitors or that this aircraft could land at them.
+
+## Building a multi-stop scenario
+
+Open **Trip simulator**, pick an aircraft and set a UTC start time. Add destinations in travel order, then set each stop's activities and fuel purchase. Returning to the departure adds a separate stop; visits to the same airport share a scenario price, not a refueling decision. Results update as you edit. Compare landing fuel with end-of-stop fuel to see what a purchase changed. A purchase never removes a previous reserve warning.
+
+The seven named aircraft profiles are editable scenarios. Open **Edit aircraft profile** for source references, verification status, and performance assumptions. Saving a custom profile leaves the bundled preset unchanged. **Save itinerary** stores the route, inputs and aircraft snapshot locally under the entered name; saving with that name again replaces it. Browser storage is optional. CSV exports the activity ledger; JSON includes the inputs, profile, warnings and results.
 
 ## Reading the explorer
 
@@ -29,7 +35,7 @@ Popularity is **discussion volume**, not a rating, passenger count, or measure o
 2. **Calculate cruise time.** Divide distance in NM by the profile's cruise speed in knots to get hours. For reachability, include airports where distance ≤ speed × budget in hours.
 3. **Estimate fuel and cost.** Multiply cruise hours by the profile's fuel burn, then multiply US gallons by the scenario price in USD/US gal. Round only for display.
 
-The three profiles are illustrative, not manufacturer performance specifications. The model omits wind, terrain, routing restrictions, taxi, climb, descent, reserves, fuel capacity, and non-fuel costs. These omissions matter particularly on short routes like Pickens–Asheville: **cruise time is not gate-to-gate time**.
+The explorer and comparison use three illustrative profiles, not manufacturer performance specifications. These cruise-only views omit wind, taxi, climb, descent, reserves and fuel capacity. The trip simulator models those separately: **cruise time is not gate-to-gate time**. See the [trip equations and limitations](docs/methodology.md#multi-leg-trip-model).
 
 ## Where the data comes from
 

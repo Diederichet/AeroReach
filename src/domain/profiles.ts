@@ -1,0 +1,214 @@
+export const performanceFields = {
+  cruiseKt: "Cruise TAS (kt)",
+  cruiseGph: "Cruise burn (US gal/h)",
+  climbKt: "Climb TAS (kt)",
+  climbGph: "Climb burn (US gal/h)",
+  descentKt: "Descent TAS (kt)",
+  descentGph: "Descent burn (US gal/h)",
+  capacity: "Usable capacity (US gal)",
+  groundGph: "Ground burn (US gal/h)",
+  heightFt: "Cruise height above modeled field (ft)",
+};
+export type Profile = Record<keyof typeof performanceFields, number> & {
+  version: 1;
+  id: string;
+  baseId: string;
+  manufacturer: string;
+  model: string;
+  variant: string;
+  source: string;
+  cruiseReference?: string;
+  verification: string;
+  assumptions: string;
+  notes: string;
+};
+function profile(
+  manufacturer: string,
+  model: string,
+  variant: string,
+  performance: Record<
+    Exclude<keyof typeof performanceFields, "heightFt">,
+    number
+  >,
+  source: string,
+  verified = false,
+  cruiseChart?: { url: string; conditions: string },
+): Profile {
+  return {
+    version: 1,
+    id: model,
+    baseId: model,
+    manufacturer,
+    model,
+    variant,
+    ...performance,
+    heightFt: 3000,
+    source,
+    cruiseReference: cruiseChart?.url,
+    verification: cruiseChart
+      ? "Capacity and one cruise chart point sourced; remaining performance inputs provisional."
+      : verified
+        ? "Usable capacity sourced; all other values provisional."
+        : "Provisional simulation values; reference identifies model only.",
+    assumptions:
+      (cruiseChart
+        ? cruiseChart.conditions +
+          " Held constant even when scenario height changes. "
+        : "") +
+      "Constant phase speeds and fuel flows; level reference fields, 500 ft/min climb and descent.",
+    notes:
+      "No weight, temperature, mixture, power-setting or serial-number corrections.",
+  };
+}
+export const profiles = [
+  profile(
+    "Cessna",
+    "152",
+    "1978 standard tanks",
+    {
+      cruiseKt: 100,
+      cruiseGph: 6,
+      climbKt: 70,
+      climbGph: 8,
+      descentKt: 95,
+      descentGph: 5,
+      capacity: 24.5,
+      groundGph: 1.5,
+    },
+    "https://aeroclubcastellon.com/wp-content/uploads/2024/03/1978-Pilots-Operating-Handbook-Cessna-152.pdf#page=21",
+    true,
+  ),
+  profile(
+    "Cessna",
+    "172S",
+    "Skyhawk",
+    {
+      cruiseKt: 114,
+      cruiseGph: 9,
+      climbKt: 80,
+      climbGph: 12,
+      descentKt: 105,
+      descentGph: 7,
+      capacity: 53,
+      groundGph: 2,
+    },
+    "https://cessna.txtav.com/en/piston/cessna-skyhawk",
+    true,
+    {
+      url: "https://static1.squarespace.com/static/64c6ade7a8ff677c507906eb/t/65fc58f1c5ebc46d60471762/1711036662930/172S%2BPOH.pdf#page=131",
+      conditions:
+        "Cruise chart point: 6,000 ft pressure altitude, standard temperature, 2,500 RPM, 65% BHP.",
+    },
+  ),
+  profile(
+    "Cessna",
+    "182T",
+    "Skylane",
+    {
+      cruiseKt: 135,
+      cruiseGph: 12.5,
+      climbKt: 90,
+      climbGph: 18,
+      descentKt: 125,
+      descentGph: 10,
+      capacity: 87,
+      groundGph: 3,
+    },
+    "https://cessna.txtav.com/en/piston/cessna-skylane",
+    true,
+    {
+      url: "https://www.aeroelectric.com/Reference_Docs/Cessna/cessna-poh/Cessna_182_C182T_2007_NavIII-G1000%2BGFC700_POH-PIM_fromCessna.pdf#page=174",
+      conditions:
+        "Cruise chart point: 4,000 ft pressure altitude, standard temperature, 2,400 RPM, 22 inHg, 72% MCP.",
+    },
+  ),
+  profile(
+    "Piper",
+    "PA-28-140",
+    "Cherokee",
+    {
+      cruiseKt: 100,
+      cruiseGph: 8,
+      climbKt: 75,
+      climbGph: 10,
+      descentKt: 95,
+      descentGph: 6,
+      capacity: 48,
+      groundGph: 2,
+    },
+    "https://data.ntsb.gov/Docket/Document/docBLOB?FileExtension=pdf&FileName=753-586+Service+Manual-Rel.pdf&ID=19254847#page=56",
+  ),
+  profile(
+    "Piper",
+    "PA-28-181",
+    "Archer III",
+    {
+      cruiseKt: 115,
+      cruiseGph: 10,
+      climbKt: 80,
+      climbGph: 13,
+      descentKt: 105,
+      descentGph: 7,
+      capacity: 48,
+      groundGph: 2,
+    },
+    "https://prcfi.com/wp-content/uploads/2025/01/Piper-Archer-III-PA-28-181-POH.pdf#page=153",
+    true,
+  ),
+  profile(
+    "Piper",
+    "PA-28R-201",
+    "Arrow III",
+    {
+      cruiseKt: 130,
+      cruiseGph: 11,
+      climbKt: 90,
+      climbGph: 14,
+      descentKt: 120,
+      descentGph: 8,
+      capacity: 72,
+      groundGph: 2,
+    },
+    "https://www.hanscomaeroclub.com/wp-content/uploads/2024/04/Piper-Arrow-III-Pilots-Operating-Handbook.pdf#page=33",
+    true,
+  ),
+  profile(
+    "Cirrus",
+    "SR22",
+    "2025 G7 normally aspirated",
+    {
+      cruiseKt: 165,
+      cruiseGph: 17,
+      climbKt: 105,
+      climbGph: 23,
+      descentKt: 145,
+      descentGph: 12,
+      capacity: 92,
+      groundGph: 3,
+    },
+    "https://cirrusaircraft.com/wp-content/uploads/2024/01/United_States_SR22_PriceList_2025_G7.pdf#page=4",
+  ),
+];
+export function validProfile(p: Profile) {
+  return (
+    p?.version === 1 &&
+    [
+      p.id,
+      p.baseId,
+      p.model,
+      p.manufacturer,
+      p.variant,
+      p.source,
+      p.verification,
+      p.assumptions,
+      p.notes,
+    ].every((x) => typeof x === "string" && x.trim()) &&
+    Object.keys(performanceFields).every((key) => {
+      const n = p[key as keyof typeof performanceFields];
+      return (
+        Number.isFinite(n) &&
+        (key === "heightFt" || key === "groundGph" ? n >= 0 : n > 0)
+      );
+    })
+  );
+}

@@ -16,6 +16,7 @@ import {
   type Snapshot,
 } from "../domain/models";
 import { distanceNm } from "../geo/distance";
+import { profiles } from "../domain/profiles";
 import {
   destinationOrders,
   rankDestinations,
@@ -44,17 +45,14 @@ export function Scenarios({
   target,
   chooseOrigin,
   chooseTarget,
-  compare,
 }: {
   data: Snapshot;
   origin: Airport;
   target: Airport;
   chooseOrigin: () => void;
   chooseTarget: () => void;
-  compare: boolean;
 }) {
-  const [profile, setProfile] = useState(aircraft[1]!),
-    [price, setPrice] = useState("6.00");
+  const [price, setPrice] = useState("6.00");
   const nm = distanceNm(origin, target),
     valid =
       price.trim() !== "" &&
@@ -63,16 +61,11 @@ export function Scenarios({
   const rows = valid
     ? aircraft.map((p) => ({ ...p, ...estimate(nm, p, Number(price)) }))
     : [];
-  const result = rows.find((r) => r.id === profile.id);
   return (
     <>
       <PageTitle
-        title={compare ? "Aircraft comparison" : "Trip simulator"}
-        description={
-          compare
-            ? "Compare the same route under three aircraft assumptions."
-            : "Estimate cruise time, fuel use, and fuel cost between two airports."
-        }
+        title="Aircraft comparison"
+        description="Compare the same route under three aircraft assumptions."
       />
       <section className="panel content">
         <h2>
@@ -94,23 +87,6 @@ export function Scenarios({
           ))}
         </div>
         <div className="inputs">
-          {!compare && (
-            <label>
-              Aircraft profile
-              <select
-                value={profile.id}
-                onChange={(e) =>
-                  setProfile(aircraft.find((p) => p.id === e.target.value)!)
-                }
-              >
-                {aircraft.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
           <label>
             Fuel price (USD / US gal)
             <input
@@ -128,50 +104,36 @@ export function Scenarios({
         <section className="panel content">
           <h2>
             <Clock />
-            {compare ? "Estimated fuel cost" : "Trip estimate"}
+            Estimated fuel cost
           </h2>
           <p className="muted">
             {nm.toFixed(1)} NM great-circle distance · still-air cruise only
           </p>
-          {compare ? (
-            <>
-              <Suspense fallback={<p>Loading chart…</p>}>
-                <CostChart rows={rows} />
-              </Suspense>
-              <div className="table-scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Profile</th>
-                      <th>Minutes</th>
-                      <th>US gal</th>
-                      <th>Fuel cost</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((r) => (
-                      <tr key={r.id}>
-                        <td>{r.name}</td>
-                        <td>{(60 * r.hours).toFixed(1)}</td>
-                        <td>{r.gallons.toFixed(1)}</td>
-                        <td>${r.cost.toFixed(2)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          ) : (
-            result && (
-              <Facts
-                items={[
-                  ["Cruise time", (result.hours * 60).toFixed(1) + " min"],
-                  ["Fuel consumed", result.gallons.toFixed(1) + " US gal"],
-                  ["Fuel cost", "$" + result.cost.toFixed(2)],
-                ]}
-              />
-            )
-          )}
+          <Suspense fallback={<p>Loading chart…</p>}>
+            <CostChart rows={rows} />
+          </Suspense>
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Profile</th>
+                  <th>Minutes</th>
+                  <th>US gal</th>
+                  <th>Fuel cost</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.id}>
+                    <td>{r.name}</td>
+                    <td>{(60 * r.hours).toFixed(1)}</td>
+                    <td>{r.gallons.toFixed(1)}</td>
+                    <td>${r.cost.toFixed(2)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <p className="note">
             Excludes taxi, climb, wind, reserves, and fees. This estimate does
             not establish aircraft range or airport suitability.
@@ -350,7 +312,7 @@ export function Library() {
     <>
       <PageTitle
         title="Aircraft library"
-        description="Illustrative aircraft profiles used consistently across all simulations."
+        description="Cruise-only reference profiles for exploration and comparison, plus editable trip simulator models."
       />
       <div className="profile-grid">
         {aircraft.map((p) => (
@@ -373,6 +335,18 @@ export function Library() {
         These are scenario assumptions, not manufacturer specifications or
         approved aircraft performance data.
       </p>
+      <section className="panel content">
+        <h2>Trip simulator models · version 1</h2>
+        <ul>
+          {profiles.map((p) => (
+            <li key={p.id}>
+              {p.manufacturer} {p.model} {p.variant} · {p.cruiseKt} kt modeled
+              cruise TAS
+            </li>
+          ))}
+        </ul>
+        <a href="#trip">Edit performance assumptions in the trip simulator</a>
+      </section>
     </>
   );
 }
@@ -418,8 +392,10 @@ export function Methodology({ data }: { data: Snapshot }) {
         <p>
           Destination Explorer includes small, medium, and large airports within
           the time budget. No reserve, range, weather, access, or suitability
-          test is implied. Winds, routing, climb, descent, and non-fuel costs
-          are not modeled.
+          test is implied. The explorer and comparison omit wind and ground
+          operations. The trip simulator separately models wind, climb, descent,
+          stop activities and fuel purchases; it does not determine airport
+          suitability.
         </p>
         <p>
           Popularity ranks airports by the number of comments in the OurAirports

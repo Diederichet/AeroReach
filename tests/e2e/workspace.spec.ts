@@ -97,3 +97,57 @@ test("navigates the catalog, comparison, library and methodology", async ({
     page.getByRole("heading", { name: "Runway reporting" }),
   ).toBeVisible();
 });
+test("builds, reorders, saves and restores a multi-leg itinerary", async ({
+  page,
+}) => {
+  await page.getByRole("link", { name: "Open trip simulator" }).click();
+  await page.getByRole("button", { name: "Add destination" }).click();
+  await page.getByLabel("Search airports").fill("KCEU");
+  await page.getByRole("button", { name: /KCEU.*Oconee/ }).click();
+  await page.getByRole("button", { name: "Move up" }).last().click();
+  await page.getByLabel("Return to departure").check();
+  await page.getByLabel("Purchase at KCEU").selectOption("quantity");
+  await page.getByLabel("Purchase quantity").fill("5");
+  await page.getByLabel("Itinerary name").fill("Weekend circuit");
+  await page.getByRole("button", { name: "Save itinerary" }).click();
+  await page.reload();
+  await page.getByLabel("Load itinerary").selectOption("Weekend circuit");
+  await expect(page.getByLabel("Purchase quantity")).toHaveValue("5");
+  await expect(page.getByLabel("Return to departure")).toBeChecked();
+  await expect(
+    page.getByRole("button", { name: /Destination KCEU/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Leg results" }),
+  ).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export CSV" }).click();
+  expect((await download).suggestedFilename()).toBe("aeroreach-trip.csv");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+});
+test("edits, duplicates and resets a local aircraft without changing the preset", async ({
+  page,
+}) => {
+  await page.getByRole("link", { name: "Open trip simulator" }).click();
+  await page.getByText("Edit aircraft profile", { exact: true }).click();
+  await page.getByRole("button", { name: "Duplicate profile" }).click();
+  await page.getByLabel("variant", { exact: true }).fill("Weekend trainer");
+  await page.getByLabel("Cruise TAS (kt)", { exact: true }).fill("108");
+  await page.getByRole("button", { name: "Save custom profile" }).click();
+  await page.reload();
+  await page
+    .getByRole("combobox", { name: "Aircraft profile", exact: true })
+    .selectOption({ label: "Cessna 172S · Weekend trainer" });
+  await page.getByText("Edit aircraft profile", { exact: true }).click();
+  await expect(page.getByLabel("Cruise TAS (kt)", { exact: true })).toHaveValue(
+    "108",
+  );
+  await page.getByRole("button", { name: "Reset to base values" }).click();
+  await expect(page.getByLabel("Cruise TAS (kt)", { exact: true })).toHaveValue(
+    "114",
+  );
+});

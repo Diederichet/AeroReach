@@ -6,7 +6,7 @@
 
 The geographic filter uses source ISO region codes, not bounding boxes. A source facility in a selected region is retained even when its runway data is missing. Only runway rows with closed = 0 contribute to the reported count, maximum available length, distinct surfaces and lighting indicator. A maximum over partially missing lengths is the maximum **reported** length. Surface strings are not interpreted as paved/unpaved. See the [dictionary](data-dictionary.md) for three-valued lighting semantics.
 
-## Travel model
+## Cruise-only baseline
 
 Let D be haversine great-circle distance using mean Earth radius 6,371,008.8 m and 1 NM = 1,852 m. Distances are not flown routes. The clamp on the haversine intermediate protects antipodal roundoff. For assumed speed V in knots, fuel flow B in US gal/h and price P in USD/US gal:
 
@@ -18,9 +18,21 @@ For example, 250 NM at 125 kt and 9 US gal/h is 2 h, 18 US gal, and $108 at $6/U
 
 The explorer uses D ≤ V × time budget, excludes the origin and includes only source small_airport, medium_airport and large_airport types. Nearest and furthest sorts use unrounded distance. Name uses English alphabetical order. Popularity counts records in the published OurAirports comment table matched by airportRef to airport ID; comment text and member names are not shipped. This measures discussion volume, not favorable reviews, visits, or flight operations. Airports without comments remain in the results. Equal comment counts or names are ordered by nearest distance, then airport ID. The trip simulator permits studying geometric pairs even where there is no modeled fixed-wing service. A zero-length trip has zero modeled cruise time and cost.
 
+## Multi-leg trip model
+
+Direct distance uses the same sphere; initial true bearing uses the spherical forward azimuth. One statute mile is 1,609.344 m. The scenario distance multiplier (at least one) stretches distance without changing the bearing; it does not predict an ATC clearance. For wind **from** direction F, track T, wind speed W and phase true airspeed V, crosswind is W sin(F − T), and groundspeed is √(V² − crosswind²) − W cos(F − T). Angles are converted to radians. Impossible crosswind correction or nonpositive groundspeed stops the calculation; a coincident pair has no bearing or flight time.
+
+Cruise height is relative to a common modeled field elevation, not an MSL clearance. Nominal climb and descent minutes each equal height in feet / 500 ft per minute. Each covers its own groundspeed × hours. Cruise uses only the remaining distance. If both transitions cannot fit, scale both durations by modeled distance / nominal transition distance and omit cruise.
+
+The chronological ledger advances an absolute UTC clock. Airborne phases use their respective fuel flows; startup/run-up and landing/taxi use the ground flow. All other activities are engine-off, including the separate shutdown processing allowance. The initial timestamp starts preflight, landing time ends descent, and the trip ends after final processing. No next-startup is charged at the last stop.
+
+Fuel burned = event minutes / 60 × event flow. Reaching a negative inventory stops the estimate before a later purchase can occur. Landing and taxi fuel is charged before checking the reserve and limiting any purchase to remaining tank space. Reserve is an assumed quantity, not extra consumption or a legality test. Initial fuel is valued at departure price; a purchase blends remaining inventory value and purchase cost over the new quantity. Consumed value and cash spent on refueling are separate quantities, **not** additive costs.
+
+Hand-check: a 60 NM equatorial leg with no wind or transitions at 120 kt and 10 US gal/h takes 30 minutes and burns 5 US gal. Starting with 9 leaves 4, below a 5-gallon reserve. Buying 6 at USD 8 costs USD 48 and leaves 10 for the return. With initial fuel valued at USD 6/gal, the return burns USD 36 of fuel. Both flights plus a 40-minute visit take 100 minutes; ending fuel is 5 US gal.
+
 ## Limits
 
-No weather, terrain clearance, airspace, routing, reserves, fuel capacity, runway performance, taxi, climb, descent, maintenance, crew, fees or ground travel. No claims of public access, available fuel, operating hours or suitability. Source refresh time is not the observation date of each facility. Map scale, aircraft artwork and pin visibility are not evidence of service or safety.
+No live weather, terrain clearance, airspace, operational routing, runway performance, maintenance, crew or fee modeling. Constant wind, phase speeds and flows are scenario assumptions, not performance charts. No claims of public access, available fuel, operating hours or suitability. Source refresh time is not the observation date of each facility. Map scale, aircraft artwork and pin visibility are not evidence of service or safety.
 
 ## Cartographic sources
 

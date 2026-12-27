@@ -23,7 +23,7 @@ const hubIcon = L.divIcon({
   iconSize: [30, 30],
   iconAnchor: [15, 15],
 });
-function ContextLayer() {
+export function ContextLayer() {
   const [data, setData] = useState<FeatureCollection | null>(null);
   useEffect(() => {
     const ctrl = new AbortController();

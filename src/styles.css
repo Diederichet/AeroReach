@@ -1086,3 +1086,63 @@ dialog::backdrop {
     gap: 6px;
   }
 }
+.trip-work {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.trip-work .inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 1rem;
+}
+.trip-work label {
+  display: grid;
+  gap: 0.35rem;
+}
+.trip-work .trip-actions label {
+  display: inline-block;
+}
+.trip-work fieldset {
+  min-width: 0;
+  border: 1px solid #cad8d1;
+  border-radius: 0.6rem;
+  margin: 1rem 0;
+  padding: 1rem;
+}
+.trip-work legend,
+.trip-work summary {
+  font-weight: 650;
+}
+.trip-work summary {
+  cursor: pointer;
+  padding: 0.5rem 0;
+}
+.trip-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0.6rem 0;
+}
+.trip-work button:not(.leaflet-control button) {
+  padding: 0.5rem 0.75rem;
+}
+.trip-stack {
+  height: 1.4rem;
+  display: flex;
+  border-radius: 0.3rem;
+  overflow: hidden;
+}
+.trip-work .fuel-level {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 0.5rem 0;
+}
+.fuel-level meter {
+  flex: 1;
+}
+.trip-work section {
+  min-width: 0;
+}

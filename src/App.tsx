@@ -20,6 +20,9 @@ import { staticRepository } from "./integrations/catalog";
 import { readDeparture, saveDeparture } from "./storage/preferences";
 import { AirportIdentity, AirportPicker, Dialog } from "./ui/ui";
 import { Overview } from "./ui/Overview";
+import { TripSimulator } from "./ui/TripSimulator";
+import { newTrip, newStop } from "./domain/trip";
+import { profiles } from "./domain/profiles";
 import {
   AirportDetails,
   Explorer,
@@ -54,6 +57,14 @@ function Workspace({ data }: { data: Snapshot }) {
       data.airports.find((a) => a.id !== departure.id) ??
       departure,
   );
+  const [trip, setTrip] = useState(() =>
+    newTrip(
+      departure.ident,
+      destination.ident,
+      new Date().toISOString().slice(0, 16),
+    ),
+  );
+  const [profile, setProfile] = useState(profiles[1]!);
   useEffect(() => {
     const change = () => {
       setPage(currentPage());
@@ -90,6 +101,11 @@ function Workspace({ data }: { data: Snapshot }) {
     inspect = (a: Airport) => setModal({ kind: "detail", a });
   function origin(a: Airport) {
     setDeparture(a);
+    setTrip((t) => ({
+      ...t,
+      departure: a.ident,
+      prices: { ...t.prices, [a.ident]: t.prices[a.ident] ?? 6 },
+    }));
     saveDeparture(a.ident);
     setModal(null);
   }
@@ -97,6 +113,14 @@ function Workspace({ data }: { data: Snapshot }) {
     if (modal?.kind === "inspect") inspect(a);
     else if (modal?.kind === "destination") {
       setDestination(a);
+      setTrip((t) => ({
+        ...t,
+        stops: [
+          { ...(t.stops[0] ?? newStop(a.ident)), ident: a.ident },
+          ...t.stops.slice(1),
+        ],
+        prices: { ...t.prices, [a.ident]: t.prices[a.ident] ?? 6 },
+      }));
       setModal(null);
     } else origin(a);
   }
@@ -190,14 +214,28 @@ function Workspace({ data }: { data: Snapshot }) {
               change={chooseOrigin}
               search={() => setModal({ kind: "inspect" })}
             />
-          ) : page.id === "trip" || page.id === "comparison" ? (
+          ) : page.id === "trip" ? (
+            <TripSimulator
+              airports={data.airports}
+              trip={trip}
+              setTrip={(next) => {
+                setTrip(next);
+                const first = data.airports.find(
+                  (a) => a.ident === next.stops[0]?.ident,
+                );
+                if (first) setDestination(first);
+              }}
+              profile={profile}
+              setProfile={setProfile}
+              onDeparture={origin}
+            />
+          ) : page.id === "comparison" ? (
             <Scenarios
               data={data}
               origin={departure}
               target={destination}
               chooseOrigin={chooseOrigin}
               chooseTarget={() => setModal({ kind: "destination" })}
-              compare={page.id === "comparison"}
             />
           ) : page.id === "explorer" ? (
             <Explorer
