@@ -1,0 +1,32 @@
+# Architecture
+
+AeroReach separates the **build-time data plane** from the **browser application**. The only required runtime origin is a static file host. There is no server-side simulation or user account.
+
+```text
+OurAirports CSV pair → pandas validation / regional filter / runway aggregation
+                     → one versioned JSON snapshot (records + release metadata)
+                     → static repository adapter → React workspace
+                                                     ├─ airport detail / map
+                                                     ├─ great-circle geometry
+                                                     │    └─ cruise model → results / chart
+                                                     └─ optional departure preference
+```
+
+| Boundary                                                                         | Role                                                                                                                                                                                                                |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Pipeline](../pipeline/build.py)                                                 | Reads live, pinned, or local CSVs; validates identifiers, required values and coordinates; scopes airports; groups runway records by airport_ref; publishes by atomic replacement only after successful validation. |
+| [Domain](../src/domain/models.ts)                                                | Airport, snapshot and aircraft contracts, search, region labels and departure fallback. No React or browser dependency.                                                                                             |
+| [Geometry](../src/geo/distance.ts) · [simulation](../src/simulation/estimate.ts) | Pure functions with explicit units. Geographic reach is computed separately from aircraft assumptions.                                                                                                              |
+| [Integrations](../src/integrations/catalog.ts)                                   | Abortable static repository contract and OSM tile provider configuration. Snapshot metadata and records share a file so releases cannot accidentally mix during loading.                                            |
+| [Storage](../src/storage/preferences.ts)                                         | Optional versioned local-storage key; stores departure ident only. Storage failure is nonfatal.                                                                                                                     |
+| [UI](../src/ui) · [composition root](../src/App.tsx)                             | React controls session state, hash navigation, data loading/retry and dialogs. Leaflet owns projection and the viewport; Recharts loads on demand for the comparison view.                                          |
+
+## Runtime behavior
+
+The snapshot is fetched once per normal session and held in memory. No live CSV parsing or location permission is required. Name, city, state and code searches are case-insensitive. Lookup dialogs cap the rendered result list while querying the full inventory. Explorer paginates sorted results. Closed records remain inspectable through search but are not drawn as ordinary map pins. Map pins are decluttered by viewport grid; the complete dataset is never reduced by that visual decision.
+
+Street tiles come directly from the standard OSM endpoint with visible attribution and normal HTTP caching/referrer behavior. The app does not ship, proxy, prefetch, or cache OSM tiles for offline use. Failure falls back to a checked-in Natural Earth regional context layer. That layer provides regional orientation, not street-level detail.
+
+## Scale and release
+
+The present linear search and viewport filtering are appropriate for a regional snapshot. Retain the repository interface if measurement later justifies country/region partitioning or a spatial index. Archive matching source revisions before refreshing the release. The frontend and tests consume generated JSON rather than requiring live data. CI tests the compiled site under a non-root base URL before Pages publication.

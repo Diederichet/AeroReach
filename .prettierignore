@@ -1,0 +1,8 @@
+node_modules
+dist
+.venv
+data/raw
+public/data
+test-results
+playwright-report
+package-lock.json

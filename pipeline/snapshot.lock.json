@@ -1,0 +1,8 @@
+{
+  "retrieved": "2026-12-27",
+  "baseUrl": "https://raw.githubusercontent.com/davidmegginson/ourairports-data/2dcbf5ce719c477e73aaa4b1c6013bbd73fa0bc4/",
+  "sha256": {
+    "airports.csv": "ed64faa610eb4897fc6f0a2cd4b825221d78147a727b8c71f0d3c784132e9024",
+    "runways.csv": "1c3d2d12f96784f2efd2b749d8134af9f2a4142c908f68bf28ccc9bb9a3e2e7f"
+  }
+}
