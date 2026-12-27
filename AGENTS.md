@@ -8,7 +8,7 @@ Use strict TypeScript and React for presentation. Keep models and search in `src
 
 ## Data changes
 
-- Change geography in the regions configuration, not in selection or simulation logic. Unknown region codes must continue to display/search by code. Handle an unavailable saved departure or KGMU.
+- Change geography in the regions configuration, not in selection or simulation logic. Unknown region codes must continue to display/search by code. Handle an unavailable saved departure or the default departure.
 - Join runway airport_ref to airport id, never adjacent rows, names or guessed ICAO codes. Missing fields are not zero or false. A runway must be explicitly non-closed before it contributes to aggregates.
 - Retain provenance, retrieval date, input hashes, counts and schema version. Update models, dictionary and tests together on schema changes. Never silently replace a release dataset with a fixture.
 - Refresh snapshot lock and snapshot together; replay to a second output and compare hashes. Commit the processed JSON, not raw CSVs, build products, credentials or virtual environments.

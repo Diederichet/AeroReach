@@ -12,10 +12,10 @@ test("loads the regional map and reads an airport record without street tiles", 
     page.getByRole("heading", { name: "Flight overview" }),
   ).toBeVisible();
   await expect(page.getByText("Offline atlas · Natural Earth")).toBeVisible();
-  await page.getByTitle("KGMU", { exact: true }).click();
+  await page.getByTitle("KLQK", { exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("OurAirports ID")).toBeVisible();
-  await expect(dialog.getByText("Greenville Downtown Airport")).toBeVisible();
+  await expect(dialog.getByText("Pickens County Airport")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   expect(

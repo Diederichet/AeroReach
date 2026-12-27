@@ -97,7 +97,7 @@ export function searchAirports(airports: Airport[], query: string) {
 export function chooseDeparture(airports: Airport[], saved: string | null) {
   return (
     airports.find((a) => a.ident === saved) ??
-    airports.find((a) => a.ident === "KGMU") ??
+    airports.find((a) => a.ident === "KLQK") ??
     airports[0]
   );
 }

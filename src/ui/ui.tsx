@@ -7,6 +7,14 @@ import {
   searchAirports,
   type Airport,
 } from "../domain/models";
+const featuredAirports = new Set([
+  "KLQK",
+  "KGMU",
+  "KGYH",
+  "KAND",
+  "KCEU",
+  "KSPA",
+]);
 export const fmt = (value: number) => value.toLocaleString("en-US");
 export const feet = (value: number | null) =>
   value === null ? "Unknown" : fmt(value) + " ft";
@@ -70,12 +78,8 @@ export function AirportPicker({
         ? searchAirports(airports, q)
         : [...airports].sort(
             (a, b) =>
-              Number(
-                ["KGMU", "KGYH", "KAND", "KCEU", "KSPA"].includes(b.ident),
-              ) -
-              Number(
-                ["KGMU", "KGYH", "KAND", "KCEU", "KSPA"].includes(a.ident),
-              ),
+              Number(featuredAirports.has(b.ident)) -
+              Number(featuredAirports.has(a.ident)),
           ),
     [q, airports],
   );

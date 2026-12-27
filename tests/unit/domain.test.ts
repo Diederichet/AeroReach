@@ -34,7 +34,7 @@ describe("bundled catalog", () => {
     for (const [region, n] of Object.entries(data.meta.byRegion))
       expect(rows.filter((a) => a.region === region)).toHaveLength(n);
   });
-  it.each(["KGMU", "KGYH", "KAND", "KCEU", "KSPA"])(
+  it.each(["KLQK", "KGMU", "KGYH", "KAND", "KCEU", "KSPA"])(
     "includes regional departure %s",
     (ident) =>
       expect(
@@ -50,7 +50,7 @@ describe("bundled catalog", () => {
   );
   it("restores valid preferences and falls back when scope changes", () => {
     expect(chooseDeparture(data.airports, "KGYH")?.ident).toBe("KGYH");
-    expect(chooseDeparture(data.airports, "missing")?.ident).toBe("KGMU");
+    expect(chooseDeparture(data.airports, "missing")?.ident).toBe("KLQK");
     expect(chooseDeparture(data.airports.slice(0, 1), null)).toBe(
       data.airports[0],
     );

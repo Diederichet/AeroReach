@@ -17,7 +17,7 @@ Open the local URL printed by Vite. The airport snapshot ships with the app. Str
 
 | View                  | Capability                                                                                                                                 |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Overview              | Map centered on KGMU on first use, searchable facility inventory, detailed airport records and a persistent departure preference.          |
+| Overview              | Map centered on KLQK on first use, searchable facility inventory, detailed airport records and a persistent departure preference.          |
 | Trip simulator        | Select two airports, an illustrative aircraft and fuel price; calculate great-circle distance, cruise time, US gallons and fuel-only cost. |
 | Destination explorer  | Filter fixed-wing airports by search text and modeled time budget; browse by distance and inspect source details.                          |
 | Aircraft comparison   | Compare all profiles for the same route, with a fuel-cost chart and accessible numerical table.                                            |
