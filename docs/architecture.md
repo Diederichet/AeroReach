@@ -8,8 +8,8 @@ OurAirports CSVs → pandas validation / regional filter / runway and comment ag
                      → static repository adapter → React workspace
                                                      ├─ airport detail / map
                                                      ├─ great-circle geometry
-                                                     │    ├─ cruise baseline → explorer / comparison
-                                                     │    └─ trip engine → leg results / activity ledger
+                                                     │    ├─ cruise baseline → legacy explorer / comparison
+                                                     │    └─ trip engine → trip ledger / destination analysis worker
                                                      └─ local departure, aircraft and itinerary storage
 ```
 
@@ -26,7 +26,7 @@ OurAirports CSVs → pandas validation / regional filter / runway and comment ag
 
 The [trip engine](../src/simulation/trip.ts) accepts an itinerary, a versioned [aircraft profile](../src/domain/profiles.ts), and an identifier-to-coordinate index. It has no dependency on React, storage, Leaflet, or the release snapshot. The [trip library](../src/storage/trips.ts) is separate from the departure preference and saves aircraft assumptions alongside each named itinerary. The [export adapter](../src/integrations/tripExport.ts) serializes the calculated ledger without recalculating display-rounded numbers.
 
-The snapshot is fetched once per normal session and held in memory. No live CSV parsing or location permission is required. Name, city, state and code searches are case-insensitive. Lookup dialogs cap the rendered result list while querying the full inventory. Explorer paginates sorted results. Closed records remain inspectable through search but are not drawn as ordinary map pins. Map pins are decluttered by viewport grid; the complete dataset is never reduced by that visual decision.
+The snapshot is fetched once per normal session and held in memory. No live CSV parsing or location permission is required. Name, city, state and code searches are case-insensitive. Lookup dialogs cap the rendered result list while querying the full inventory. Destination analysis runs in a dedicated browser worker after scenario submission. The main thread retains the completed rows for selection, table search, sorting, pagination and time-budget sensitivity. The worker caches comparison counts by aircraft until the scenario changes. Leaflet draws candidate dots on a canvas layer; selection changes update the segment and viewport without rebuilding the dots. Closed records remain inspectable through search but are not drawn as ordinary map pins. Map pins are decluttered by viewport grid; the complete dataset is never reduced by that visual decision.
 
 Street tiles come directly from the standard OSM endpoint with visible attribution and normal HTTP caching/referrer behavior. The app does not ship, proxy, prefetch, or cache OSM tiles for offline use. Failure falls back to a checked-in Natural Earth regional context layer. That layer provides regional orientation, not street-level detail.
 

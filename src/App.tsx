@@ -25,11 +25,11 @@ import { newTrip, newStop } from "./domain/trip";
 import { profiles } from "./domain/profiles";
 import {
   AirportDetails,
-  Explorer,
   Library,
   Methodology,
   Scenarios,
 } from "./ui/Scenarios";
+import { DestinationExplorer } from "./ui/DestinationExplorer";
 const pages = [
   { id: "overview", label: "Overview", icon: Grid2X2 },
   { id: "trip", label: "Trip simulator", icon: Route },
@@ -238,11 +238,28 @@ function Workspace({ data }: { data: Snapshot }) {
               chooseTarget={() => setModal({ kind: "destination" })}
             />
           ) : page.id === "explorer" ? (
-            <Explorer
-              airports={data.airports}
-              origin={departure}
-              inspect={inspect}
-              chooseOrigin={chooseOrigin}
+            <DestinationExplorer
+              data={data}
+              baseline={{
+                airports: data.airports,
+                origin: departure,
+                inspect,
+                chooseOrigin,
+              }}
+              transfer={(scenario, p) => {
+                const from = data.airports.find(
+                  (a) => a.ident === scenario.departure,
+                )!;
+                origin(from);
+                setTrip(scenario);
+                setProfile(p);
+                setDestination(
+                  data.airports.find(
+                    (a) => a.ident === scenario.stops[0]!.ident,
+                  )!,
+                );
+                window.location.hash = "trip";
+              }}
             />
           ) : page.id === "library" ? (
             <Library />

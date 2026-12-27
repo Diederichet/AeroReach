@@ -38,6 +38,7 @@ interface Leg {
   bearing: number | null;
   startGal: number;
   arrivalGal: number;
+  beforePurchaseGal: number;
   endGal: number;
   purchasedGal: number;
   arrivalMs: number;
@@ -202,10 +203,12 @@ export function simulate(
     const arrivalMs = clock,
       arrivalGal = fuel;
     let purchasedGal = 0;
+    let beforePurchaseGal = arrivalGal;
     for (const key of Object.keys(activities) as (keyof typeof activities)[]) {
       const minutes = stop.minutes?.[key];
       nonnegative(minutes, activities[key]);
       if (key === "refuel") {
+        beforePurchaseGal = fuel;
         if (fuel + 1e-9 < t.reserveGal)
           warnings.push(
             "Leg " +
@@ -214,7 +217,8 @@ export function simulate(
               target.ident +
               ".",
           );
-        nonnegative(stop.gallons, "purchase quantity");
+        if (stop.purchase === "quantity")
+          nonnegative(stop.gallons, "purchase quantity");
         if (!["full", "quantity", "none"].includes(stop.purchase))
           throw new Error("Unknown refueling option.");
         const space = Math.max(0, p.capacity - fuel),
@@ -254,6 +258,7 @@ export function simulate(
       bearing,
       startGal,
       arrivalGal,
+      beforePurchaseGal,
       endGal: fuel,
       purchasedGal,
       arrivalMs,

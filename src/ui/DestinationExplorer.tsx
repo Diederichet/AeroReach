@@ -1,0 +1,670 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { profiles, type Profile } from "../domain/profiles";
+import { regionName, searchAirports, type Snapshot } from "../domain/models";
+import {
+  defaults,
+  validSettings,
+  matchesScope,
+  orderRows,
+  duration,
+  withinTime,
+  explorerTrip,
+  type Row,
+  type Scenario,
+} from "../simulation/reach";
+import type { Analysis } from "../simulation/reach.worker";
+import { readLibrary } from "../storage/trips";
+import { AirportPicker, Dialog } from "./ui";
+import { PageTitle, Explorer as CruiseExplorer } from "./Scenarios";
+import { ReachMap, bandColor } from "./ReachMap";
+import { destinationOrders } from "../domain/destinations";
+type Props = {
+  data: Snapshot;
+  transfer: (trip: ReturnType<typeof explorerTrip>, p: Profile) => void;
+  baseline: React.ComponentProps<typeof CruiseExplorer>;
+};
+function initial(data: Snapshot) {
+  const fallback = {
+    ...defaults,
+    origin:
+      data.airports.find((a) => a.ident === defaults.origin)?.ident ??
+      data.airports[0]!.ident,
+  };
+  const raw = new URLSearchParams(location.search).get("reach");
+  try {
+    if (raw) {
+      const s = JSON.parse(raw);
+      if (s.version === 1 && validSettings(s.settings))
+        return s.settings as Scenario;
+    }
+  } catch {
+    /* Use local defaults when the URL is malformed. */
+  }
+  return fallback;
+}
+const numbers = {
+  minutes: "Maximum travel time (min)",
+  customMinutes: "Custom contour (min)",
+  fuel: "Starting fuel (US gal)",
+  reserve: "Assumed reserve (US gal)",
+  wind: "Wind speed (kt)",
+  direction: "Wind from (° true)",
+  ground: "Ground engine time per leg (min)",
+  arrival: "Final arrival processing (min)",
+  dwell: "Round-trip destination dwell (min)",
+  multiplier: "Route-distance multiplier",
+  price: "Fuel price (USD/US gal)",
+  minFt: "Minimum reported runway length (ft)",
+};
+const orderNames = {
+  ...destinationOrders,
+  air: "Airborne time",
+  total: "Elapsed time",
+  cost: "Fuel cost",
+  burned: "Fuel consumed",
+  remaining: "Remaining fuel",
+};
+const f = (v?: number) => (v === undefined ? "—" : v.toFixed(1));
+function histogram(values: number[], step: number, unit: string) {
+  const bins = [0, 0, 0, 0];
+  for (const value of values) {
+    const i = Math.min(3, Math.floor(value / step));
+    bins[i] = bins[i]! + 1;
+  }
+  return (
+    <ul>
+      {bins.map((count, i) => (
+        <li key={i}>
+          {i === 3 ? "≥ " + 3 * step : i * step + " to < " + (i + 1) * step}{" "}
+          {unit} · {count} airports{" "}
+          <meter
+            aria-label={unit + " distribution bin " + (i + 1)}
+            value={count}
+            max={Math.max(1, ...bins)}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+}
+export function DestinationExplorer({ data, transfer, baseline }: Props) {
+  const [s, setScenario] = useState(() => initial(data)),
+    [draft, edit] = useState(s);
+  const [catalog] = useState(() => {
+    try {
+      return [...profiles, ...readLibrary().profiles];
+    } catch {
+      return profiles;
+    }
+  });
+  const [compare, setCompare] = useState(""),
+    [picker, pick] = useState(false),
+    [old, showOld] = useState(false);
+  const [selected, select] = useState<Row | null>(null),
+    [query, search] = useState(""),
+    [order, sort] = useState("nearest"),
+    [page, paginate] = useState(0),
+    [scope, filter] = useState("all"),
+    [enabled, toggle] = useState<number[]>([180]);
+  const [result, setResult] = useState<Analysis | null>(null),
+    [failure, fail] = useState("");
+  const activeWorker = useRef<Worker | null>(null);
+  const [comparison, setComparison] = useState<{
+    id: string;
+    count: number | null;
+  } | null>(null);
+  const origin = data.airports.find((a) => a.ident === s.origin),
+    profile = catalog.find((p) => p.id === s.aircraft);
+  const canRun = (v: Scenario) => {
+    const p = catalog.find((p) => p.id === v.aircraft);
+    return (
+      p &&
+      data.airports.some((a) => a.ident === v.origin) &&
+      validSettings(v) &&
+      Math.max(v.fuel, v.reserve) <= p.capacity
+    );
+  };
+  const valid = !!canRun(draft),
+    activeValid = !!canRun(s);
+  useEffect(() => {
+    setResult(null);
+    select(null);
+    paginate(0);
+    fail("");
+    if (!activeValid || !profile) return;
+    const worker = new Worker(
+      new URL("../simulation/reach.worker.ts", import.meta.url),
+      { type: "module" },
+    );
+    activeWorker.current = worker;
+    setComparison(null);
+    worker.onmessage = ({
+      data: reply,
+    }: {
+      data: Analysis | { id: string; count: number | null };
+    }) => {
+      if ("rows" in reply) setResult(reply);
+      else setComparison(reply);
+    };
+    worker.onerror = () =>
+      fail("Analysis could not run. Reload the page to retry.");
+    worker.postMessage({
+      airports: data.airports,
+      scenario: s,
+      profile,
+    });
+    return () => {
+      worker.terminate();
+      activeWorker.current = null;
+    };
+  }, [s, profile, activeValid, data.airports]);
+  useEffect(() => {
+    const other = catalog.find((p) => p.id === compare);
+    if (result && other) activeWorker.current?.postMessage(other);
+  }, [compare, catalog, result]);
+  const bands = useMemo(
+    () => result?.bands.filter((b) => enabled.includes(b.minutes)) ?? [],
+    [result, enabled],
+  );
+  const surfaces = useMemo(
+    () => [...new Set(data.airports.flatMap((a) => a.surfaces))].sort(),
+    [data],
+  );
+  const included = useMemo(
+    () => result?.rows.filter((r) => !r.reasons.length) ?? [],
+    [result],
+  );
+  const rows = useMemo(() => {
+    const all = result?.rows ?? [];
+    const matches = query.trim()
+      ? new Set(
+          searchAirports(
+            all.map((r) => r.a),
+            query,
+          ).map((a) => a.id),
+        )
+      : null;
+    return orderRows(
+      all.filter(
+        (r) => (!matches || matches.has(r.a.id)) && matchesScope(r, scope),
+      ),
+      order,
+    );
+  }, [result, query, scope, order]);
+  const states = [...new Set(included.map((r) => r.a.region))].sort();
+  const maxPage = Math.max(0, Math.ceil(rows.length / 20) - 1),
+    current = Math.min(page, maxPage);
+  function patch(v: Partial<Scenario>) {
+    edit({ ...draft, ...v });
+  }
+  function apply() {
+    if (!valid) return;
+    if (JSON.stringify(s) !== JSON.stringify(draft)) {
+      setCompare("");
+      setScenario({ ...draft });
+    }
+    const url = new URL(location.href);
+    url.searchParams.set(
+      "reach",
+      JSON.stringify({ version: 1, settings: draft }),
+    );
+    history.replaceState(null, "", url);
+  }
+  return (
+    <div className="trip-work">
+      <PageTitle
+        title="Destination explorer"
+        description="Compare direct trips against your time, fuel and cost limits."
+      />
+      <form
+        className="panel content"
+        onSubmit={(e) => {
+          e.preventDefault();
+          apply();
+        }}
+      >
+        <h2>Travel assumptions</h2>
+        <div className="trip-actions">
+          <button type="button" onClick={() => pick(true)}>
+            Departure {draft.origin} · Change airport
+          </button>
+        </div>
+        <div className="inputs">
+          <label>
+            Aircraft profile
+            <select
+              value={draft.aircraft}
+              onChange={(e) => patch({ aircraft: e.target.value })}
+            >
+              {catalog.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.manufacturer} {p.model} · {p.variant}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Time budget measures
+            <select
+              value={draft.basis}
+              onChange={(e) => patch({ basis: e.target.value })}
+            >
+              <option value="elapsedMin">Total elapsed time</option>
+              <option value="airMin">Airborne time</option>
+              <option value="engineMin">Engine-running time</option>
+            </select>
+          </label>
+          <label>
+            Travel direction
+            <select
+              value={String(draft.round)}
+              onChange={(e) => patch({ round: e.target.value === "true" })}
+            >
+              <option value="false">One way</option>
+              <option value="true">Round trip</option>
+            </select>
+          </label>
+          {Object.entries(numbers)
+            .filter(([k]) => k !== "dwell" || draft.round)
+            .map(([k, label]) => {
+              const key = k as keyof typeof numbers;
+              return (
+                <label key={key}>
+                  {label}
+                  <input
+                    type="number"
+                    step="any"
+                    min={key === "multiplier" ? 1 : 0}
+                    required
+                    value={Number.isFinite(draft[key]) ? draft[key] : ""}
+                    onChange={(e) => patch({ [key]: e.target.valueAsNumber })}
+                  />
+                </label>
+              );
+            })}
+          <label>
+            Maximum fuel cost (USD, optional)
+            <input
+              type="number"
+              min="0"
+              step="any"
+              value={draft.maxCost ?? ""}
+              onChange={(e) =>
+                patch({
+                  maxCost:
+                    e.target.value === "" ? null : e.target.valueAsNumber,
+                })
+              }
+            />
+          </label>
+          <label>
+            Airport type
+            <select
+              value={draft.type}
+              onChange={(e) => patch({ type: e.target.value })}
+            >
+              {["fixed-wing", "all", ...Object.keys(data.meta.byType)].map(
+                (t) => (
+                  <option key={t} value={t}>
+                    {t.replaceAll("_", " ")}
+                  </option>
+                ),
+              )}
+            </select>
+          </label>
+          <label>
+            Reported runway surface
+            <select
+              value={draft.surface}
+              onChange={(e) => patch({ surface: e.target.value })}
+            >
+              <option value="">All surfaces</option>
+              {surfaces.map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {!valid && (
+          <p role="alert">
+            Check the airport, profile, quantities, wind direction and tank
+            capacity.
+          </p>
+        )}
+        <button className="button primary" disabled={!valid}>
+          Apply scenario
+        </button>{" "}
+        <small>
+          Updates the shareable page URL. Custom aircraft require the same saved
+          profile.
+        </small>
+      </form>
+      {picker && (
+        <Dialog title="Explorer departure" close={() => pick(false)}>
+          <AirportPicker
+            airports={data.airports}
+            onPick={(a) => {
+              patch({ origin: a.ident });
+              pick(false);
+            }}
+          />
+        </Dialog>
+      )}
+      {failure && <p role="alert">{failure}</p>}
+      {!result && activeValid && !failure && (
+        <p role="status">Evaluating airport records…</p>
+      )}
+      {result && origin && profile && (
+        <>
+          <section className="panel content">
+            <h2>Within modeled limits from {s.origin}</h2>
+            <p>
+              {profile.manufacturer} {profile.model} ·{" "}
+              {s.round ? "Round trip" : "One way"} · {s.minutes} min{" "}
+              {s.basis === "airMin"
+                ? "airborne"
+                : s.basis === "engineMin"
+                  ? "engine-running"
+                  : "total elapsed"}
+            </p>
+            <div className="profile-grid">
+              {[
+                ["Airports", included.length],
+                [
+                  "Municipalities",
+                  new Set(
+                    included
+                      .filter((r) => r.a.municipality)
+                      .map((r) => r.a.region + "|" + r.a.municipality),
+                  ).size,
+                ],
+                ["States", states.length],
+                [
+                  "Longest modeled itinerary",
+                  f(
+                    included.reduce(
+                      (v, r) => Math.max(v, r.metrics!.modeled),
+                      0,
+                    ),
+                  ) + " NM",
+                ],
+              ].map(([k, v]) => (
+                <div key={k} className="panel content">
+                  <small>{k}</small>
+                  <h3>{v}</h3>
+                </div>
+              ))}
+            </div>
+            <p>{states.map(regionName).join(", ")}</p>
+          </section>
+          <section className="panel content">
+            <h2>Destination map</h2>
+            <p>
+              Teal dots fall within limits. Muted red dots are excluded. Dashed
+              contours approximate theoretical limits in each direction.
+            </p>
+            <div className="trip-actions">
+              {result.bands.map((b) => (
+                <label key={b.minutes}>
+                  <input
+                    type="checkbox"
+                    checked={enabled.includes(b.minutes)}
+                    onChange={(e) =>
+                      toggle(
+                        e.target.checked
+                          ? [...enabled, b.minutes]
+                          : enabled.filter((n) => n !== b.minutes),
+                      )
+                    }
+                  />{" "}
+                  <span style={{ color: bandColor(b.minutes) }}>
+                    {b.minutes} min contour
+                  </span>
+                </label>
+              ))}
+            </div>
+            <ReachMap
+              origin={origin}
+              rows={result.rows}
+              bands={bands}
+              selected={selected?.a}
+              onPick={select}
+            />
+            <p>
+              Snapshot coverage ·{" "}
+              {Object.keys(data.meta.byRegion).map(regionName).join(", ")}.
+              Airports beyond these regions are unevaluated. Direct simulation
+              segments show modeled trips. Terrain, airspace clearance, airport
+              suitability and flight safety are outside the model.
+            </p>
+            {selected && (
+              <div id="reach-selection" className="note">
+                <strong>
+                  {selected.a.ident} · {selected.a.name}
+                </strong>
+                <p>
+                  {selected.a.municipality} · {f(selected.nm)} NM ·{" "}
+                  {f(selected.metrics?.total)} min elapsed ·{" "}
+                  {selected.reasons.join(" · ") || "Within limits"}
+                </p>
+                <button
+                  onClick={() =>
+                    transfer(
+                      explorerTrip(
+                        s,
+                        selected.a.ident,
+                        new Date().toISOString().slice(0, 16),
+                      ),
+                      profile,
+                    )
+                  }
+                >
+                  Open selected trip in Trip Simulator
+                </button>
+              </div>
+            )}
+          </section>
+          <section className="panel content">
+            <h2>Airport results</h2>
+            <div className="inputs">
+              <label>
+                Filter destinations
+                <input
+                  value={query}
+                  onChange={(e) => {
+                    search(e.target.value);
+                    paginate(0);
+                  }}
+                />
+              </label>
+              <label>
+                Show results
+                <select
+                  value={scope}
+                  onChange={(e) => {
+                    filter(e.target.value);
+                    paginate(0);
+                  }}
+                >
+                  <option value="all">All evaluated</option>
+                  <option value="within">Within limits</option>
+                  <option value="outside">Outside limits</option>
+                  <option value="time">Time-limited</option>
+                  <option value="fuel">Fuel-limited</option>
+                  <option value="other">
+                    Cost, airport filter or other exclusion
+                  </option>
+                </select>
+              </label>
+              <label>
+                Sort by
+                <select
+                  value={order}
+                  onChange={(e) => {
+                    sort(e.target.value);
+                    paginate(0);
+                  }}
+                >
+                  {Object.entries(orderNames).map(([k, v]) => (
+                    <option value={k} key={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <p>
+              {rows.length} matching records · {result.rows.length} evaluated
+            </p>
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    {[
+                      "Airport",
+                      "Municipality",
+                      "Direct NM",
+                      "Air min",
+                      "Elapsed min",
+                      "Burn US gal",
+                      "Cost USD",
+                      "Remaining US gal",
+                      "Result",
+                    ].map((h) => (
+                      <th key={h}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.slice(current * 20, current * 20 + 20).map((r) => (
+                    <tr key={r.a.id}>
+                      <td>
+                        <button
+                          onClick={() => {
+                            select(r);
+                            requestAnimationFrame(() =>
+                              document
+                                .getElementById("reach-selection")
+                                ?.scrollIntoView({ block: "center" }),
+                            );
+                          }}
+                        >
+                          {r.a.ident} · {r.a.name}
+                        </button>
+                      </td>
+                      <td>{r.a.municipality ?? "Unknown"}</td>
+                      <td>{f(r.nm)}</td>
+                      {[
+                        r.metrics?.air,
+                        r.metrics?.total,
+                        r.metrics?.burned,
+                        r.metrics?.cost,
+                        r.metrics?.remaining,
+                      ].map((v, i) => (
+                        <td key={i}>{f(v)}</td>
+                      ))}
+                      <td>{r.reasons.join(" · ") || "Within limits"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="pager">
+              <button disabled={!current} onClick={() => paginate(current - 1)}>
+                Previous
+              </button>{" "}
+              {current + 1} / {maxPage + 1}{" "}
+              <button
+                disabled={current === maxPage}
+                onClick={() => paginate(current + 1)}
+              >
+                Next
+              </button>
+            </div>
+          </section>
+          <section className="panel content">
+            <h2>Reachability analytics</h2>
+            <div className="profile-grid">
+              <div>
+                <h3>Travel time within limits</h3>
+                {histogram(
+                  included.map((r) => duration(r.metrics!, s)),
+                  60,
+                  "min",
+                )}
+              </div>
+              <div>
+                <h3>Fuel cost within limits</h3>
+                {histogram(
+                  included.map((r) => r.metrics!.cost),
+                  50,
+                  "USD",
+                )}
+              </div>
+              <div>
+                <h3>Time-budget sensitivity</h3>
+                <ul>
+                  {[...new Set([60, 120, 180, s.minutes])]
+                    .sort((a, b) => a - b)
+                    .map((n) => (
+                      <li key={n}>
+                        {n} min ·{" "}
+                        {result.rows.filter((r) => withinTime(r, s, n)).length}{" "}
+                        airports
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            </div>
+            <p>
+              Wind sensitivity · {included.length} airports at {s.wind} kt
+              versus {result.windCount} at {result.windKt} kt, from{" "}
+              {s.direction}° true.
+            </p>
+            <label>
+              Compare aircraft
+              <select
+                value={compare}
+                onChange={(e) => setCompare(e.target.value)}
+              >
+                <option value="">Select comparison</option>
+                {catalog
+                  .filter((p) => p.id !== s.aircraft)
+                  .map((p) => (
+                    <option value={p.id} key={p.id}>
+                      {p.manufacturer} {p.model} · {p.variant}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            {compare && (
+              <p>
+                {comparison?.id !== compare
+                  ? "Comparing airports…"
+                  : comparison.count === null
+                    ? "Fuel assumptions exceed comparison aircraft capacity."
+                    : comparison.count +
+                      " airports within the same limits, compared with " +
+                      included.length +
+                      " for " +
+                      profile.model +
+                      "."}
+              </p>
+            )}
+            <small>
+              Worker calculation: {result.ms.toFixed(0)} ms · snapshot{" "}
+              {data.meta.retrieved}
+            </small>
+          </section>
+        </>
+      )}
+      <details
+        className="panel content"
+        onToggle={(e) => showOld(e.currentTarget.open)}
+      >
+        <summary>Cruise-only baseline explorer</summary>
+        {old && <CruiseExplorer {...baseline} />}
+      </details>
+    </div>
+  );
+}

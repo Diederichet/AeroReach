@@ -153,12 +153,22 @@ export function TripResults({ r, capacity }: { r: Result; capacity: number }) {
         />
       </section>
       <section className="panel content">
-        <h2>Fuel remaining after each stop</h2>
+        <h2>Fuel remaining at each stop</h2>
         {r.legs.map((l, i) => (
-          <label className="fuel-level" key={i}>
-            {i + 1}. {l.to} <meter value={l.endGal} max={capacity} />{" "}
-            {n(l.endGal)} US gal
-          </label>
+          <div key={i}>
+            <strong>
+              {i + 1}. {l.to}
+            </strong>
+            <label className="fuel-level">
+              Before purchase{" "}
+              <meter value={l.beforePurchaseGal} max={capacity} />{" "}
+              {n(l.beforePurchaseGal)} US gal
+            </label>
+            <label className="fuel-level">
+              End of stop <meter value={l.endGal} max={capacity} />{" "}
+              {n(l.endGal)} US gal
+            </label>
+          </div>
         ))}
         <h2>Fuel consumed by phase</h2>
         <Table
