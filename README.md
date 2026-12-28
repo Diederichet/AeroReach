@@ -1,6 +1,6 @@
 ﻿# AeroReach
 
-**How far does an hour in a small airplane take you from Pickens County, South Carolina?** AeroReach explores that question by combining a regional airport inventory with three simple aircraft profiles. Change the departure, cruise speed, or time budget and see which destinations fall within reach. Then compare what the same trip would cost in time and fuel.
+**Where can you travel within three hours from Greenville Downtown?** Destination Explorer evaluates individual airport records using the same aircraft profiles, wind model and fuel ledger as the Trip Simulator. Change the time basis or switch to a round trip to see which destinations still fit.
 
 AeroReach is an educational travel simulator, **not an operational flight-planning or navigation tool**.
 
@@ -8,7 +8,7 @@ AeroReach is an educational travel simulator, **not an operational flight-planni
 
 Start at **KLQK** (Pickens County Airport) and choose **KAVL** (Asheville Regional Airport). The airports are **38.4 nautical miles** apart along a great circle. In the four-seat tourer scenario, a constant **125 kt** cruise covers that distance in **18.4 minutes**. At **9 US gal/h**, that is about **2.8 US gal**, or **$16.58** at the example price of $6 per gallon. The cost uses unrounded fuel consumption.
 
-That example is the still-air baseline in Aircraft Comparison. The destination explorer turns it around: _given the aircraft and an hour, which airports can I reach?_ At 125 kt, the distance budget is 125 NM. In the bundled snapshot, **443** other fixed-wing airport records meet that condition from KLQK. That is a geographic count, not a claim that 443 airports accept visitors or that this aircraft could land at them.
+That example is the still-air baseline in Aircraft Comparison. The optional cruise-only baseline explorer turns it around: _given the aircraft and an hour, which airports can I reach?_ At 125 kt, the distance budget is 125 NM. In the bundled snapshot, **443** other fixed-wing airport records meet that condition from KLQK. That is a geographic count, not a claim that 443 airports accept visitors or that this aircraft could land at them.
 
 ## Building a multi-stop scenario
 
@@ -18,24 +18,26 @@ The seven named aircraft profiles are editable scenarios. Open **Edit aircraft p
 
 ## Reading the explorer
 
+Destination Explorer opens at KGMU with a 172S, 24 US gal aboard, a 4 US gal reserve and a three-hour elapsed budget. **Apply scenario** updates the analysis and the shareable URL. The map and summary cover the selected airport type across the snapshot. Search, status and sorting narrow the paginated table. Select a dot or row to inspect the airport and open the same itinerary in Trip Simulator. The comparison dropdown evaluates another aircraft with the same fuel quantity.
+
 Search by code, airport name, municipality, or state. Sorting rearranges the **entire filtered set** before pagination; it never changes the time budget or adds destinations.
 
 | Sort                       | What it tells you                                                                                                                                                                                  |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Nearest first              | Which airports are closest to the departure by great-circle distance.                                                                                                                              |
-| Furthest first             | Which airports lie closest to the outer edge of the selected budget.                                                                                                                               |
+| Furthest first             | Which displayed airports have the greatest direct distance.                                                                                                                                        |
 | Popularity: most discussed | Which airports have the most published OurAirports comments. Only 36 of the 443 records in the example above have any comments. Zero means no matching comments in this snapshot, not no visitors. |
 | Airport name: A–Z          | How to browse the same set by name rather than by geography.                                                                                                                                       |
 
-Popularity is **discussion volume**, not a rating, passenger count, or measure of pilot traffic. For equal counts, nearer airports appear first. The map, explorer, and comparison views all use the same departure and source inventory.
+Popularity is **discussion volume**, not a rating, passenger count, or measure of pilot traffic. For equal counts, nearer airports appear first. The analytical explorer has its own scenario origin. Transferring a trip sets the workspace departure.
 
-## How the estimates work
+## Cruise-only baseline estimates
 
 1. **Measure distance.** Use the haversine formula on airport coordinates with a mean Earth radius of 6,371,008.8 m. Convert metres to nautical miles using 1 NM = 1,852 m.
 2. **Calculate cruise time.** Divide distance in NM by the profile's cruise speed in knots to get hours. For reachability, include airports where distance ≤ speed × budget in hours.
 3. **Estimate fuel and cost.** Multiply cruise hours by the profile's fuel burn, then multiply US gallons by the scenario price in USD/US gal. Round only for display.
 
-The explorer and comparison use three illustrative profiles, not manufacturer performance specifications. These cruise-only views omit wind, taxi, climb, descent, reserves and fuel capacity. The trip simulator models those separately: **cruise time is not gate-to-gate time**. See the [trip equations and limitations](docs/methodology.md#multi-leg-trip-model).
+The optional cruise-only explorer and aircraft comparison use three illustrative profiles, not manufacturer performance specifications. These cruise-only views omit wind, taxi, climb, descent, reserves and fuel capacity. The trip simulator models those separately: **cruise time is not gate-to-gate time**. See the [trip equations and limitations](docs/methodology.md#multi-leg-trip-model).
 
 ## Where the data comes from
 
@@ -65,6 +67,8 @@ npm run build
 npx playwright install chromium
 npm run test:e2e
 ```
+
+Destination Explorer and Trip Simulator verification on Node 22.24.0 passed all 41 TypeScript unit tests, 4 Python pipeline tests, and 16 desktop/mobile Chromium cases. The run also passed formatting, ESLint, strict TypeScript checking and the production build. The tests check scenario arithmetic and browser behavior; aircraft performance assumptions retain the verification status shown on each profile.
 
 Desktop and mobile browser tests exercise the production build under a repository subpath without third-party map tiles. The [GitHub Actions workflow](.github/workflows/pages.yml) verifies changes and deploys passing main-branch builds when GitHub Pages is configured to use Actions.
 

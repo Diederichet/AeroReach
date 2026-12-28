@@ -345,6 +345,10 @@ export function TripSimulator({
                     onChange={(e) =>
                       stopAt(i, {
                         purchase: e.target.value as Stop["purchase"],
+                        gallons:
+                          Number.isFinite(s.gallons) && s.gallons >= 0
+                            ? s.gallons
+                            : 0,
                       })
                     }
                   >

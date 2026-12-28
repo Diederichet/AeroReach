@@ -186,7 +186,7 @@ export const profiles = [
       capacity: 92,
       groundGph: 3,
     },
-    "https://cirrusaircraft.com/wp-content/uploads/2024/01/United_States_SR22_PriceList_2025_G7.pdf#page=4",
+    "https://cirrusaircraft.com/wp-content/uploads/2024/01/International_SR22_PriceList_2025_G7.pdf#page=4",
   ),
 ];
 export function validProfile(p: Profile) {

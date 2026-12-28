@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import type { Snapshot } from "../../src/domain/models";
 import { expect, test } from "@playwright/test";
 test.beforeEach(async ({ page }) => {
   await page.route("https://tile.openstreetmap.org/**", (route) =>
@@ -61,13 +63,21 @@ test("navigates the catalog, comparison, library and methodology", async ({
       .click();
   }
   await go("Destination explorer");
-  const sort = page.getByLabel("Sort by");
+  await page
+    .getByText("Cruise-only baseline explorer", { exact: true })
+    .click();
+  const baseline = page.locator("details").filter({
+    has: page.getByText("Cruise-only baseline explorer", { exact: true }),
+  });
+  const sort = baseline.getByLabel("Sort by");
   const distances = () =>
     page.locator(".results .airport-row b").allTextContents();
   const nearest = (await distances())[0];
-  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await baseline.getByRole("button", { name: "Next", exact: true }).click();
   await sort.selectOption("furthest");
-  await expect(page.getByRole("button", { name: "Previous" })).toBeDisabled();
+  await expect(
+    baseline.getByRole("button", { name: "Previous" }),
+  ).toBeDisabled();
   const descending = (await distances()).map(parseFloat);
   expect(descending).toEqual([...descending].sort((a, b) => b - a));
   expect(descending[0]).toBeGreaterThan(parseFloat(nearest!));
@@ -81,9 +91,9 @@ test("navigates the catalog, comparison, library and methodology", async ({
   expect(reported[0]).toBeGreaterThan(0);
   expect(reported).toEqual([...reported].sort((a, b) => b - a));
   await sort.selectOption("name");
-  await expect(page.getByRole("status")).toContainText("A–Z");
-  await page.getByLabel("Filter destinations").fill("KGYH");
-  await page.getByRole("button", { name: /KGYH.*Donaldson/ }).click();
+  await expect(baseline.getByRole("status")).toContainText("A–Z");
+  await baseline.getByLabel("Filter destinations").fill("KGYH");
+  await baseline.getByRole("button", { name: /KGYH.*Donaldson/ }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByLabel("Close dialog").click();
   await go("Aircraft comparison");
@@ -150,4 +160,111 @@ test("edits, duplicates and resets a local aircraft without changing the preset"
   await expect(page.getByLabel("Cruise TAS (kt)", { exact: true })).toHaveValue(
     "114",
   );
+});
+
+test("recovers from an empty quantity and retains the pre-purchase reserve warning", async ({
+  page,
+}) => {
+  await page.getByRole("link", { name: "Open trip simulator" }).click();
+  await page.getByLabel("Assumed reserve (US gal)").fill("20");
+  const purchase = page.getByLabel("Purchase at KAVL");
+  await purchase.selectOption("quantity");
+  await page.getByLabel("Purchase quantity").fill("");
+  await expect(page.getByRole("alert")).toContainText("purchase quantity");
+  await purchase.selectOption("full");
+  await expect(page.getByRole("alert")).toContainText("below assumed reserve");
+  await expect(page.getByLabel("End of stop")).toHaveAttribute("value", "53");
+  await page.getByRole("button", { name: "Save itinerary" }).click();
+  await expect(page.getByText("Saved in this browser.")).toBeVisible();
+});
+test("shares the modeled explorer scenario and transfers its round trip", async ({
+  page,
+}) => {
+  await page.goto("./#explorer");
+  await expect(
+    page.getByRole("heading", { name: "Within modeled limits from KGMU" }),
+  ).toBeVisible();
+  await page.getByLabel("Travel direction").selectOption("true");
+  await page.getByLabel("Wind speed (kt)").fill("12");
+  await page.getByLabel("Round-trip destination dwell (min)").fill("42");
+  await page.getByRole("button", { name: "Apply scenario" }).click();
+  await page.reload();
+  await expect(page.getByLabel("Wind speed (kt)")).toHaveValue("12");
+  await page.getByLabel("Show results").selectOption("within");
+  const count = await page
+    .getByText("Airports", { exact: true })
+    .locator("..")
+    .locator("h3")
+    .innerText();
+  await expect(
+    page.getByText(new RegExp("^" + count + " matching records")),
+  ).toBeVisible();
+  await expect(page.getByText(/Airports beyond these regions/)).toBeVisible();
+  await page.getByLabel("Filter destinations").fill("KAVL");
+  await page.getByRole("button", { name: /KAVL · Asheville/ }).click();
+  await expect(
+    page
+      .getByText("KAVL · Asheville Regional Airport", { exact: true })
+      .first(),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Open selected trip in Trip Simulator" })
+    .click();
+  await expect(page.getByLabel("Return to departure")).toBeChecked();
+  await expect(
+    page.getByRole("button", { name: /Departure KGMU/ }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Wind speed (kt)")).toHaveValue("12");
+  await expect(
+    page.getByRole("button", { name: /Destination KAVL/ }),
+  ).toBeVisible();
+});
+
+test("selects an evaluated airport on the map and compares aircraft without losing selection", async ({
+  page,
+}) => {
+  await page.goto("./#explorer");
+  await page
+    .getByRole("combobox", { name: "Airport type", exact: true })
+    .selectOption("large_airport");
+  await page.getByRole("button", { name: "Apply scenario" }).click();
+  await page.getByLabel("60 min contour", { exact: true }).check();
+  const inventory: Snapshot = JSON.parse(
+    readFileSync("public/data/airports.json", "utf8"),
+  );
+  const airports = inventory.airports;
+  const count = airports.filter(
+    (a) => a.type === "large_airport" && a.ident !== "KGMU",
+  ).length;
+  await expect(
+    page.getByText(count + " matching records · " + count + " evaluated"),
+  ).toBeVisible();
+  const map = page.locator(".leaflet-container");
+  await map.scrollIntoViewIfNeeded();
+  // Leaflet's initial view uses Web Mercator at zoom 6, centered on KGMU.
+  function project(ident: string) {
+    const a = airports.find((a) => a.ident === ident)!;
+    const scale = 256 * 2 ** 6;
+    return {
+      x: (scale * a.lon) / 360,
+      y:
+        (-scale * Math.asinh(Math.tan((a.lat * Math.PI) / 180))) /
+        (2 * Math.PI),
+    };
+  }
+  const from = project("KGMU"),
+    to = project("KATL"),
+    box = (await map.boundingBox())!;
+  await map.click({
+    position: {
+      x: box.width / 2 + to.x - from.x,
+      y: box.height / 2 + to.y - from.y,
+    },
+  });
+  await expect(page.locator("#reach-selection")).toContainText("KATL");
+  await page.getByLabel("Compare aircraft").selectOption("182T");
+  await expect(
+    page.getByText(/airports within the same limits, compared with/),
+  ).toBeVisible();
+  await expect(page.locator("#reach-selection")).toContainText("KATL");
 });

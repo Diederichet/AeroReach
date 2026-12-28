@@ -1146,3 +1146,8 @@ dialog::backdrop {
 .trip-work section {
   min-width: 0;
 }
+.trip-work .profile-grid meter {
+  display: block;
+  width: 100%;
+  accent-color: #24746b;
+}

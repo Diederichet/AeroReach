@@ -168,9 +168,30 @@ describe("trip arithmetic", () => {
     const r = simulate(t, profile, fields);
     expect(r.groundMin).toBe(6);
     expect(r.offMin).toBe(72);
+    expect(r.legs[0]!.beforePurchaseGal).toBeCloseTo(4.7);
+    expect(r.legs[0]!.endGal).toBeCloseTo(30);
     expect(r.expenditure).toBeCloseTo((30 - 4.7) * 6);
     expect(r.events.reduce((n, e) => n + e.purchaseCostUsd, 0)).toBeCloseTo(
       r.expenditure,
+    );
+  });
+  it("checks the reserve after landing taxi even when touchdown fuel meets it", () => {
+    const t = scenario();
+    t.startingGal = 10;
+    t.reserveGal = 5;
+    const stop = t.stops[0]!;
+    stop.minutes.landing = 10;
+    stop.purchase = "full";
+    const r = simulate(t, profile, fields);
+    const leg = r.legs[0]!;
+    // 5 gal airborne, then 10 min at 3 gal/h = 0.5 gal before purchase.
+    expect(leg.arrivalGal).toBeCloseTo(5);
+    expect(leg.beforePurchaseGal).toBeCloseTo(4.5);
+    expect(leg.purchasedGal).toBeCloseTo(25.5);
+    expect(r.expenditure).toBeCloseTo(153);
+    expect(r.reserveMarginGal).toBeCloseTo(25);
+    expect(r.warnings.join(" ")).toMatch(
+      /Leg 1.*reserve before refueling at B/,
     );
   });
   it("exports precise event rows and a self-contained versioned scenario", () => {

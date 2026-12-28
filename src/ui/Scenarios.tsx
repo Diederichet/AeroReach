@@ -390,12 +390,11 @@ export function Methodology({ data }: { data: Snapshot }) {
           display.
         </p>
         <p>
-          Destination Explorer includes small, medium, and large airports within
-          the time budget. No reserve, range, weather, access, or suitability
-          test is implied. The explorer and comparison omit wind and ground
-          operations. The trip simulator separately models wind, climb, descent,
-          stop activities and fuel purchases; it does not determine airport
-          suitability.
+          Destination Explorer runs each candidate through the trip simulator
+          with wind, phase-specific speeds, ground time and a continuous fuel
+          inventory. The return leg uses its own bearing. Time, reserve, cost
+          and airport filters determine inclusion. The cruise-only baseline uses
+          the simpler equations above.
         </p>
         <p>
           Popularity ranks airports by the number of comments in the OurAirports
