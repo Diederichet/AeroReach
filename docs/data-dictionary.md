@@ -33,3 +33,15 @@ No per-airport values for fuel availability, public access, operating hours or s
 | notCollected                                        | Attributes deliberately outside the source contract.                                        |
 
 UI identifiers prefer reported ICAO then source ident for display; original fields remain visible in the detail dialog. Changing that label never changes the join key.
+
+## Browser trip library (independent of the airport snapshot)
+
+Version 2 stores `profiles` and named `trips` under `aeroreach.trip-library.v2`. Each trip includes its aircraft snapshot, not just a profile ID. Version 1 remains readable at its original key. In the aircraft contract, `climbFpm` and `descentFpm` are separate positive magnitudes in feet per minute; legacy snapshots receive 500 for both. `evidence` uses the same keys as the numeric performance fields. Each entry identifies its status, aircraft variant, conditions, source URL, revision and one-based PDF page where known. Missing citation details are null, not inferred.
+
+In trip results, `takeoffMs` and `arrivalMs` are UTC epoch milliseconds at the boundaries of airborne time. Leg `dwellMin` is engine-off time at that destination. Leg `endGal` is the US gallons remaining before the following leg's startup. See the [audit and reconciliation](methodology.md#trip-intelligence-audit-and-study-baseline) for examples.
+
+The optional `economics` object stores the cost model, hourly USD rate, billing basis, specified hours and traveler count. Missing economics means fuel-only, one traveler, no hourly charge. Stops may carry a turnaround preset name, numeric fee amounts (USD), and a wet-rental fuel reimbursement (USD); their individual activity minutes remain authoritative. Saved entries have optional ISO modification timestamps; older entries are not assigned invented dates.
+
+Portable scenario JSON v2 contains a name, trip and profile snapshot. The results export also includes the calculated ledger and expense report. Import validates and recalculates instead of trusting exported totals. Compatible v1 exports remain readable. CSV records UTC events; the final event of each leg carries its trip-cost allocation so the column can be summed without counting that charge twice.
+
+The independent [time-zone index](../public/data/timezones.json) maps latitude/longitude pairs to IANA zone identifiers. Its metadata records the source, package version, date, airport coverage, boundary input hashes and inventory hash. Rebuild with `node pipeline/timezones.mjs`; supply an output filename to replay to a second location. No airport record or original inventory checksum is modified.

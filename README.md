@@ -1,4 +1,4 @@
-# AeroReach
+# AeroReach 1.0.0 · Trip Intelligence
 
 **How much of the Southeast can a traveler reach in three hours?** A circle drawn from cruise speed ignores the time spent on the ground, fuel needed to climb and the effect of wind on each route. AeroReach evaluates individual airports, explains exclusions and lets visitors audit a selected trip down to the minute and gallon.
 
@@ -33,10 +33,27 @@ Open **Insights** and load an example. Change one input, then compare the update
 
 - **Overview** searches by code, city, airport or state. Zoom to reveal smaller facilities, inspect runway reporting and choose a departure. The map falls back to a bundled atlas when street tiles fail.
 - **Destination explorer** evaluates time, reserve, cost and runway constraints. Apply a scenario to update its shareable URL. Sorting precedes pagination. Search and status filters narrow the table while the summary retains its full denominator. Select a dot or row to transfer that route to the simulator.
-- **Trip simulator** tracks UTC events, landing reserves, purchases and stop activities across seven editable aircraft profiles. Save named scenarios in browser storage or export a CSV ledger and JSON assumptions. Custom aircraft remain local.
+- **Trip simulator** builds a multi-stop itinerary with per-leg estimates, drag handles and keyboard-accessible move buttons. Adjust individual activities, purchases, prices and fees. Compare fuel-only, wet rental, dry rental or non-fuel operating costs; the expense report distinguishes consumed fuel from cash spent. Save, search, copy, rename, delete, import or export trips locally. Print the scenario summary or export the ledger.
 - **Aircraft comparison** isolates cruise-only estimates for three illustrative profiles. **Aircraft library** and **Methodology & sources** explain the inputs and their limitations.
 
 ## Architecture and technology
+
+![Lunch trip in the desktop simulator](docs/trip1440.png)
+
+<details><summary>Mobile trip editor</summary><img src="docs/trip390.png" width="310" alt="Lunch trip summary and itinerary controls on a narrow screen"></details>
+
+### Reproduce a travel scenario
+
+Open **Trip simulator → Load example**. All four examples use the 172S, 40 US gal starting fuel, USD 6/US gal illustrative prices, calm wind, zero fees, and a fixed UTC start of 2026-11-01 02:00. Loading an example replaces the open draft, not a saved entry.
+
+| Example             | Route                     | What to inspect                                                                                                   |
+| ------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Short local flight  | KGMU → KLQK               | Airborne time versus the complete door-to-door scenario clock.                                                    |
+| Lunch trip          | KGMU → KAHN → KGMU        | A 60-minute visit incurs no engine fuel.                                                                          |
+| Multi-stop circuit  | KGMU → KAHN → KCAE → KGMU | Reorder stops and compare each outbound fuel balance.                                                             |
+| Overnight itinerary | KGMU → KAHN → KGMU        | A 720-minute parking allowance crosses the autumn clock change. Select a local timeline clock to see the offsets. |
+
+Turnaround presets change time allowances only. Even the fuel-stop preset buys no fuel unless a purchase is explicitly configured. No preset asserts services exist. Rates and fees are user inputs, not airport quotes.
 
 ```mermaid
 flowchart LR
@@ -96,6 +113,8 @@ npm run test:e2e
 ```
 
 Vitest covers calculations and data contracts. Playwright starts the compiled preview under the project path and exercises desktop and mobile Chromium with external street tiles blocked.
+
+Trip Intelligence verification covers 58 TypeScript unit tests, 4 Python ingestion tests and 22 desktop/mobile Chromium cases, plus formatting, linting, strict type checking and the production build. The [audit baseline and hand reconciliation](docs/methodology.md#trip-intelligence-audit-and-study-baseline) document the original studies; the [expense model](docs/methodology.md#trip-expenses-cash-and-clocks) explains the difference between consumption and cash.
 
 ## GitHub Pages deployment
 

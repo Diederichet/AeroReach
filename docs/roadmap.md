@@ -8,6 +8,8 @@ The trip simulator now has versioned type-specific scenarios, independent stop a
 
 ## Next increments, in order
 
+Trip Intelligence includes field-level aircraft evidence, independent vertical rates, study baselines, editable turnaround presets, four reproducible travel examples, expense and cash accounting, local timeline clocks, portable saved scenarios and print reporting. Side-by-side comparison of entire saved trips remains future work.
+
 1. **Data refresh discipline.** Add a source-diff report before accepting changes (added/removed IDs, code changes, runway changes and missingness by state). Gate publication on reviewing material differences.
 2. **Model sensitivity.** Compare saved trip scenarios side by side.
 3. **Accessibility analytics.** Add region-to-region comparisons for equal budgets, reporting denominator, filters and snapshot date.

@@ -1,4 +1,20 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useRef } from "react";
+import { expenses } from "../simulation/expenses";
+import {
+  example,
+  examples,
+  presets,
+  turnaround,
+  type Preset,
+} from "../domain/turnaround";
+import { feeLabels, defaultEconomics } from "../domain/trip";
+import { CostEditor, CostReport } from "./TravelCosts";
+import {
+  changeSaved,
+  parseScenario,
+  unusedName,
+  type Saved,
+} from "../storage/trips";
 import {
   activities,
   itinerary,
@@ -10,11 +26,14 @@ import {
   profiles,
   performanceFields,
   validProfile,
+  overridden,
+  fieldKeys,
+  type PerformanceField,
   type Profile,
 } from "../domain/profiles";
 import type { Airport } from "../domain/models";
 import { simulate } from "../simulation/trip";
-import { readLibrary, saveItem } from "../storage/trips";
+import { readLibrary, saveItem, libraryBackup } from "../storage/trips";
 import { tripCsv, tripJson, downloadTrip } from "../integrations/tripExport";
 import { AirportPicker, Dialog } from "./ui";
 import { PageTitle } from "./Scenarios";
@@ -44,14 +63,18 @@ function Numeric({
 }
 function load() {
   try {
-    return { data: readLibrary(), message: "" };
-  } catch {
+    const data = readLibrary();
+    return { data, message: data.warning };
+  } catch (e) {
     return {
       data: { profiles: [], trips: [] } as Pick<
         ReturnType<typeof readLibrary>,
         "trips" | "profiles"
       >,
-      message: "Local library unavailable. Changes can still be exported.",
+      message:
+        e instanceof Error
+          ? e.message
+          : "Local library unavailable. Export the scenario to keep a copy.",
     };
   }
 }
@@ -74,6 +97,10 @@ export function TripSimulator({
     [picker, pick] = useState<number | null>(null),
     [name, setName] = useState("My itinerary"),
     [message, setMessage] = useState("");
+  const [search, setSearch] = useState(""),
+    [selected, setSelected] = useState(""),
+    [insert, setInsert] = useState<number | null>(null);
+  const dragging = useRef<number | null>(null);
   const fields = useMemo(
     () => new Map(airports.map((a) => [a.ident, a])),
     [airports],
@@ -85,9 +112,10 @@ export function TripSimulator({
       ),
     [trip, fields],
   );
-  const { result, error } = useMemo(() => {
+  const { result, cost, error } = useMemo(() => {
     try {
-      return { result: simulate(trip, profile, fields) };
+      const r = simulate(trip, profile, fields);
+      return { result: r, cost: expenses(trip, r) };
     } catch (e) {
       return { error: e instanceof Error ? e.message : "Invalid scenario." };
     }
@@ -113,7 +141,12 @@ export function TripSimulator({
   }
   function choose(a: Airport) {
     const prices = { ...trip.prices, [a.ident]: trip.prices[a.ident] ?? 6 };
-    if (picker === -1) {
+    if (insert !== null) {
+      const stops = [...trip.stops];
+      stops.splice(insert, 0, newStop(a.ident));
+      patch({ stops, prices });
+      setInsert(null);
+    } else if (picker === -1) {
       patch({ departure: a.ident, prices });
       onDeparture(a);
     } else if (picker === trip.stops.length)
@@ -130,10 +163,41 @@ export function TripSimulator({
   function save(item: Parameters<typeof saveItem>[0]) {
     try {
       setLibrary({ data: saveItem(item), message: "" });
+      if ("trip" in item) setSelected(item.name);
       setMessage("Saved in this browser.");
-    } catch {
-      setMessage("Could not save in this browser. Export JSON to keep a copy.");
+    } catch (e) {
+      setMessage(
+        (e instanceof Error ? e.message : "Could not save in this browser.") +
+          " Export JSON to keep a copy.",
+      );
     }
+  }
+  function restore(s: Saved) {
+    setTrip(s.trip);
+    setProfile(s.profile);
+    setName(s.name);
+    setSelected(s.name);
+    const a = fields.get(s.trip.departure);
+    if (a) onDeparture(a);
+  }
+  function libraryAction(action: () => void) {
+    try {
+      action();
+    } catch (e) {
+      setMessage(
+        e instanceof Error ? e.message : "Could not update the library.",
+      );
+    }
+  }
+  function copyTrip() {
+    libraryAction(() => {
+      const copy = unusedName((name.trim() || "Itinerary") + " copy");
+      const data = saveItem({ name: copy, trip, profile });
+      setLibrary({ data, message: "" });
+      setName(copy);
+      setSelected(copy);
+      setMessage("Duplicate saved. You are editing the copy.");
+    });
   }
   function custom(p: Profile) {
     const preset = profiles.some((b) => b.id === p.id);
@@ -162,14 +226,297 @@ export function TripSimulator({
         title="Trip simulator"
         description="Explore how wind, stop activities and fuel purchases change an educational trip estimate. Not for operational flight planning or navigation."
       />
+      <section className="panel content trip-intro">
+        <div>
+          <h2>{name}</h2>
+          <p>
+            {[trip.departure, ...itinerary(trip).map((s) => s.ident)].join(
+              " → ",
+            )}
+          </p>
+          {result && cost && (
+            <p>
+              <strong>{result.elapsedMin.toFixed(0)} min</strong> elapsed ·{" "}
+              <strong>{result.burnedGal.toFixed(1)} US gal</strong> consumed ·{" "}
+              <strong>USD {cost.totalUsd.toFixed(2)}</strong> estimated
+            </p>
+          )}
+        </div>
+        <nav className="trip-actions" aria-label="Trip workspace sections">
+          {[
+            ["Itinerary", "edit-route"],
+            ["Aircraft", "edit-aircraft"],
+            ["Travel costs", "edit-costs"],
+            ["Saved trips", "trip-library"],
+            ["Jump to results ↓", "trip-output"],
+          ].map(([label, id]) => (
+            <button
+              key={id}
+              onClick={() => document.getElementById(id!)?.focus()}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+        <label>
+          Load example
+          <select
+            value=""
+            onChange={(e) => {
+              const title = e.target.value as (typeof examples)[number];
+              restore({
+                name: title,
+                trip: example(title),
+                profile: profiles[1]!,
+              });
+              setSelected("");
+              setMessage("Example loaded as an unsaved scenario.");
+            }}
+          >
+            <option value="">Choose a reproducible scenario</option>
+            {examples.map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+        </label>
+      </section>
       <section className="panel content">
-        <button
-          className="jump"
-          onClick={() => document.getElementById("trip-output")?.focus()}
-        >
-          Jump to results ↓
+        <h2 id="edit-route" tabIndex={-1}>
+          Itinerary
+        </h2>
+        <button className="route-field" onClick={() => pick(-1)}>
+          Departure {trip.departure}
+          <span>
+            {fields.get(trip.departure)?.name ?? "Airport unavailable"}
+          </span>
         </button>
-        <h2>Aircraft and scenario</h2>
+        <Numeric
+          label="Fuel price at departure (USD / US gal)"
+          value={trip.prices[trip.departure]!}
+          change={(v) =>
+            patch({ prices: { ...trip.prices, [trip.departure]: v } })
+          }
+        />
+        {itinerary(trip).map((s, i) => {
+          const returning = i === trip.stops.length;
+          return (
+            <fieldset key={i} data-stop-index={returning ? undefined : i}>
+              <legend>
+                {returning ? "Return to departure" : "Arrival stop " + (i + 1)}
+              </legend>
+              {result && cost && (
+                <p>
+                  {result.legs[i]!.modeledNm.toFixed(1)} NM ·{" "}
+                  {result.legs[i]!.airMin.toFixed(1)} min airborne ·{" "}
+                  {result.legs[i]!.dwellMin.toFixed(1)} min dwell ·{" "}
+                  {cost.legs[i]!.burnedGal.toFixed(2)} US gal burned · USD{" "}
+                  {cost.legs[i]!.totalUsd.toFixed(2)} leg cost
+                </p>
+              )}
+              <div className="trip-actions">
+                {returning ? (
+                  <strong>{s.ident}</strong>
+                ) : (
+                  <>
+                    <span
+                      className="drag-stop"
+                      onPointerDown={(e) => {
+                        if (e.button !== 0) return;
+                        dragging.current = i;
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                      }}
+                      onPointerMove={(e) => {
+                        if (dragging.current === null) return;
+                        if (e.clientY < 45) window.scrollBy(0, -24);
+                        else if (e.clientY > window.innerHeight - 45)
+                          window.scrollBy(0, 24);
+                      }}
+                      onPointerUp={(e) => {
+                        const from = dragging.current;
+                        dragging.current = null;
+                        const to = document
+                          .elementFromPoint(e.clientX, e.clientY)
+                          ?.closest<HTMLElement>("[data-stop-index]")
+                          ?.dataset.stopIndex;
+                        if (
+                          from !== null &&
+                          to !== undefined &&
+                          from !== Number(to)
+                        )
+                          move(from, Number(to) - from);
+                      }}
+                      onLostPointerCapture={() => {
+                        dragging.current = null;
+                      }}
+                      title="Drag onto another stop, or use Move up and Move down"
+                    >
+                      ⠿ Drag
+                    </span>
+                    <button onClick={() => pick(i)}>
+                      Destination {s.ident} ·{" "}
+                      {fields.get(s.ident)?.name ?? "Airport unavailable"}
+                    </button>
+                    <button disabled={!i} onClick={() => move(i, -1)}>
+                      Move up
+                    </button>
+                    <button
+                      disabled={i === trip.stops.length - 1}
+                      onClick={() => move(i, 1)}
+                    >
+                      Move down
+                    </button>
+                    <button
+                      onClick={() => {
+                        setInsert(i);
+                        pick(i);
+                      }}
+                    >
+                      Insert before
+                    </button>
+                    <button
+                      onClick={() => {
+                        const stops = [...trip.stops];
+                        stops.splice(i + 1, 0, structuredClone(s));
+                        patch({ stops });
+                      }}
+                    >
+                      Duplicate stop
+                    </button>
+                    <button
+                      onClick={() =>
+                        patch({ stops: trip.stops.filter((_, j) => j !== i) })
+                      }
+                    >
+                      Remove
+                    </button>
+                  </>
+                )}
+              </div>
+              <div className="inputs">
+                <label>
+                  Purchase at {s.ident}
+                  <select
+                    value={s.purchase}
+                    onChange={(e) =>
+                      stopAt(i, {
+                        purchase: e.target.value as Stop["purchase"],
+                        gallons:
+                          Number.isFinite(s.gallons) && s.gallons >= 0
+                            ? s.gallons
+                            : 0,
+                      })
+                    }
+                  >
+                    <option value="none">No purchase</option>
+                    <option value="quantity">Add quantity</option>
+                    <option value="full">Fill tank</option>
+                  </select>
+                </label>
+                {s.purchase === "quantity" && (
+                  <Numeric
+                    label="Purchase quantity (US gal)"
+                    value={s.gallons}
+                    change={(gallons) => stopAt(i, { gallons })}
+                  />
+                )}
+                <Numeric
+                  label={"Price at " + s.ident + " (USD / US gal)"}
+                  value={trip.prices[s.ident]!}
+                  change={(v) =>
+                    patch({ prices: { ...trip.prices, [s.ident]: v } })
+                  }
+                />
+              </div>
+              <details>
+                <summary>Stop activities</summary>
+                <label>
+                  Turnaround preset
+                  <select
+                    value={s.preset ?? "Custom stop"}
+                    onChange={(e) => {
+                      const preset = e.target.value as Preset;
+                      stopAt(i, {
+                        preset,
+                        minutes: turnaround(preset, s.minutes),
+                      });
+                    }}
+                  >
+                    {presets.map((x) => (
+                      <option key={x}>{x}</option>
+                    ))}
+                  </select>
+                </label>
+                <small>
+                  Editable time allowances only. No service availability or
+                  purchase is assumed.
+                </small>
+                <div className="inputs">
+                  {(Object.keys(activities) as (keyof typeof activities)[])
+                    .filter(
+                      (k) =>
+                        k !== "startup" ||
+                        i < trip.stops.length + Number(trip.roundTrip) - 1,
+                    )
+                    .map((k) => (
+                      <Numeric
+                        key={k}
+                        label={activities[k] + " (min)"}
+                        value={s.minutes[k]}
+                        change={(v) =>
+                          stopAt(i, {
+                            preset: "Custom stop",
+                            minutes: { ...s.minutes, [k]: v },
+                          })
+                        }
+                      />
+                    ))}
+                </div>
+              </details>
+              <details>
+                <summary>Stop expenses</summary>
+                <div className="inputs">
+                  {(Object.keys(feeLabels) as (keyof typeof feeLabels)[]).map(
+                    (k) => (
+                      <Numeric
+                        key={k}
+                        label={feeLabels[k] + " fee (USD)"}
+                        value={s.fees?.[k] ?? 0}
+                        change={(v) =>
+                          stopAt(i, { fees: { ...s.fees, [k]: v } })
+                        }
+                      />
+                    ),
+                  )}
+                  {trip.economics?.mode === "Wet rental" && (
+                    <Numeric
+                      label="Fuel reimbursement (USD)"
+                      value={s.reimbursementUsd ?? 0}
+                      change={(v) => stopAt(i, { reimbursementUsd: v })}
+                    />
+                  )}
+                </div>
+              </details>
+            </fieldset>
+          );
+        })}
+        <div className="trip-actions">
+          <button onClick={() => pick(trip.stops.length)}>
+            Add destination
+          </button>
+          <label>
+            <input
+              type="checkbox"
+              checked={trip.roundTrip}
+              onChange={(e) => patch({ roundTrip: e.target.checked })}
+            />{" "}
+            Return to departure
+          </label>
+        </div>
+      </section>
+      <section className="panel content">
+        <h2 id="edit-aircraft" tabIndex={-1}>
+          Aircraft and scenario
+        </h2>
         <p>{profile.verification}</p>
         <div className="inputs">
           <label>
@@ -181,7 +528,7 @@ export function TripSimulator({
               }
             >
               {(catalog.some((p) => p.id === profile.id)
-                ? catalog
+                ? catalog.map((p) => (p.id === profile.id ? profile : p))
                 : [...catalog, profile]
               ).map((p) => (
                 <option key={p.id} value={p.id}>
@@ -236,10 +583,40 @@ export function TripSimulator({
                 key={k}
                 label={label}
                 value={profile[k as keyof typeof performanceFields]}
-                change={(v) => setProfile({ ...custom(profile), [k]: v })}
+                change={(v) =>
+                  setProfile(
+                    overridden(custom(profile), k as PerformanceField, v),
+                  )
+                }
               />
             ))}
           </div>
+          <details>
+            <summary>Evidence by performance field</summary>
+            <dl>
+              {fieldKeys.map((k) => {
+                const e = profile.evidence[k];
+                return (
+                  <div key={k}>
+                    <dt>
+                      {performanceFields[k]} · {profile[k]}
+                    </dt>
+                    <dd>
+                      {e.status} · {e.variant}. {e.conditions}{" "}
+                      {e.url && (
+                        <>
+                          <a href={e.url}>
+                            Source{e.page ? " (PDF p. " + e.page + ")" : ""}
+                          </a>{" "}
+                          · {e.revision ?? "Revision not identified"}
+                        </>
+                      )}
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+          </details>
           <div className="trip-actions">
             <button
               onClick={() =>
@@ -266,8 +643,13 @@ export function TripSimulator({
             </button>
             <button
               onClick={() => {
-                const base =
-                  profiles.find((p) => p.id === profile.baseId) ?? profiles[1]!;
+                const base = profiles.find((p) => p.id === profile.baseId);
+                if (!base) {
+                  setMessage(
+                    "This base model is unavailable. Select an existing profile to start a new scenario.",
+                  );
+                  return;
+                }
                 setProfile({ ...base, id: profile.id });
               }}
             >
@@ -296,129 +678,22 @@ export function TripSimulator({
           ))}
         </div>
       </section>
+      <CostEditor
+        value={trip.economics}
+        change={(economics) => patch({ economics })}
+      />
       <section className="panel content">
-        <h2>Itinerary</h2>
-        <button className="route-field" onClick={() => pick(-1)}>
-          Departure {trip.departure}
-          <span>
-            {fields.get(trip.departure)?.name ?? "Airport unavailable"}
-          </span>
-        </button>
-        <Numeric
-          label="Fuel price at departure (USD / US gal)"
-          value={trip.prices[trip.departure]!}
-          change={(v) =>
-            patch({ prices: { ...trip.prices, [trip.departure]: v } })
-          }
-        />
-        {itinerary(trip).map((s, i) => {
-          const returning = i === trip.stops.length;
-          return (
-            <fieldset key={i}>
-              <legend>{returning ? "Return" : "Stop " + (i + 1)}</legend>
-              <div className="trip-actions">
-                {returning ? (
-                  <strong>{s.ident}</strong>
-                ) : (
-                  <>
-                    <button onClick={() => pick(i)}>
-                      Destination {s.ident} ·{" "}
-                      {fields.get(s.ident)?.name ?? "Airport unavailable"}
-                    </button>
-                    <button disabled={!i} onClick={() => move(i, -1)}>
-                      Move up
-                    </button>
-                    <button
-                      disabled={i === trip.stops.length - 1}
-                      onClick={() => move(i, 1)}
-                    >
-                      Move down
-                    </button>
-                    <button
-                      onClick={() =>
-                        patch({ stops: trip.stops.filter((_, j) => j !== i) })
-                      }
-                    >
-                      Remove
-                    </button>
-                  </>
-                )}
-              </div>
-              <div className="inputs">
-                <label>
-                  Purchase at {s.ident}
-                  <select
-                    value={s.purchase}
-                    onChange={(e) =>
-                      stopAt(i, {
-                        purchase: e.target.value as Stop["purchase"],
-                        gallons:
-                          Number.isFinite(s.gallons) && s.gallons >= 0
-                            ? s.gallons
-                            : 0,
-                      })
-                    }
-                  >
-                    <option value="none">No purchase</option>
-                    <option value="quantity">Add quantity</option>
-                    <option value="full">Fill tank</option>
-                  </select>
-                </label>
-                {s.purchase === "quantity" && (
-                  <Numeric
-                    label="Purchase quantity (US gal)"
-                    value={s.gallons}
-                    change={(gallons) => stopAt(i, { gallons })}
-                  />
-                )}
-                <Numeric
-                  label={"Price at " + s.ident + " (USD / US gal)"}
-                  value={trip.prices[s.ident]!}
-                  change={(v) =>
-                    patch({ prices: { ...trip.prices, [s.ident]: v } })
-                  }
-                />
-              </div>
-              <details>
-                <summary>Stop activities</summary>
-                <div className="inputs">
-                  {(Object.keys(activities) as (keyof typeof activities)[])
-                    .filter(
-                      (k) =>
-                        k !== "startup" ||
-                        i < trip.stops.length + Number(trip.roundTrip) - 1,
-                    )
-                    .map((k) => (
-                      <Numeric
-                        key={k}
-                        label={activities[k] + " (min)"}
-                        value={s.minutes[k]}
-                        change={(v) =>
-                          stopAt(i, { minutes: { ...s.minutes, [k]: v } })
-                        }
-                      />
-                    ))}
-                </div>
-              </details>
-            </fieldset>
-          );
-        })}
-        <div className="trip-actions">
-          <button onClick={() => pick(trip.stops.length)}>
-            Add destination
-          </button>
-          <label>
-            <input
-              type="checkbox"
-              checked={trip.roundTrip}
-              onChange={(e) => patch({ roundTrip: e.target.checked })}
-            />{" "}
-            Return to departure
-          </label>
-        </div>
-      </section>
-      <section className="panel content">
-        <h2>Saved itineraries</h2>
+        <h2 id="trip-library" tabIndex={-1}>
+          Saved itineraries
+        </h2>
+        <label>
+          Search saved trips
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </label>
         <div className="inputs">
           <label>
             Itinerary name
@@ -433,18 +708,25 @@ export function TripSimulator({
                   (s) => s.name === e.target.value,
                 );
                 if (s) {
-                  setTrip(s.trip);
-                  setProfile(s.profile);
-                  setName(s.name);
-                  const a = fields.get(s.trip.departure);
-                  if (a) onDeparture(a);
+                  restore(s);
+                  const current = catalog.find((p) => p.id === s.profile.id);
+                  setMessage(
+                    !current ||
+                      fieldKeys.some((k) => current[k] !== s.profile[k])
+                      ? "Loaded the saved aircraft snapshot. The current library profile differs or is unavailable."
+                      : "Loaded the itinerary and its saved aircraft snapshot.",
+                  );
                 }
               }}
             >
               <option value="">Choose a saved trip</option>
-              {library.data.trips.map((s) => (
-                <option key={s.name}>{s.name}</option>
-              ))}
+              {library.data.trips
+                .filter((s) =>
+                  s.name.toLowerCase().includes(search.toLowerCase()),
+                )
+                .map((s) => (
+                  <option key={s.name}>{s.name}</option>
+                ))}
             </select>
           </label>
         </div>
@@ -454,7 +736,112 @@ export function TripSimulator({
         >
           Save itinerary
         </button>
+        <div className="trip-actions">
+          <button disabled={!result} onClick={copyTrip}>
+            Duplicate trip
+          </button>
+          <button
+            disabled={!selected}
+            onClick={() =>
+              libraryAction(() => {
+                const entry = readLibrary().trips.find(
+                  (s) => s.name === selected,
+                );
+                if (!entry) throw new Error("The saved trip no longer exists.");
+                downloadTrip(
+                  JSON.stringify({ version: 2, ...entry }, null, 2),
+                  "json",
+                );
+              })
+            }
+          >
+            Export saved entry
+          </button>
+          <button
+            disabled={!selected || !name.trim() || selected === name.trim()}
+            onClick={() =>
+              libraryAction(() => {
+                const data = changeSaved(selected, name);
+                setSelected(name.trim());
+                setName(name.trim());
+                setLibrary({ data, message: "" });
+                setMessage("Saved trip renamed.");
+              })
+            }
+          >
+            Rename saved trip
+          </button>
+          <button
+            disabled={!selected}
+            onClick={() => {
+              if (
+                window.confirm(
+                  "Delete saved trip “" + selected + "” from this browser?",
+                )
+              )
+                libraryAction(() => {
+                  setLibrary({
+                    data: changeSaved(selected, null),
+                    message: "",
+                  });
+                  setSelected("");
+                  setMessage(
+                    "Deleted from the library. The open scenario has not changed.",
+                  );
+                });
+            }}
+          >
+            Delete saved trip
+          </button>
+        </div>
+        {selected && (
+          <p>
+            Library entry: {selected} · Last modified:{" "}
+            {library.data.trips.find((s) => s.name === selected)?.modified ??
+              "unknown (older save)"}
+          </p>
+        )}
+        <label>
+          Import scenario JSON
+          <input
+            type="file"
+            accept=".json,application/json"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (!file) return;
+              try {
+                const s = parseScenario(await file.text());
+                expenses(s.trip, simulate(s.trip, s.profile, fields));
+                s.name = unusedName(s.name);
+                const data = saveItem(s);
+                restore(s);
+                setLibrary({ data, message: "" });
+                setMessage("Imported as " + s.name + ".");
+              } catch (err) {
+                setMessage(
+                  err instanceof Error ? err.message : "Invalid scenario JSON.",
+                );
+              }
+            }}
+          />
+        </label>
         <p role="status">{message || library.message}</p>
+        {library.message && (
+          <button
+            onClick={() => {
+              try {
+                downloadTrip(libraryBackup(), "json");
+              } catch {
+                setMessage(
+                  "Browser storage cannot be read. Enable local storage to export a backup.",
+                );
+              }
+            }}
+          >
+            Export raw library backup
+          </button>
+        )}
       </section>
       <div
         id="trip-output"
@@ -470,14 +857,45 @@ export function TripSimulator({
       {route.length === 1 + itinerary(trip).length && <TripMap route={route} />}
       {result && (
         <>
-          <TripResults r={result} capacity={profile.capacity} />
+          <header className="print-only">
+            <h1>{name}</h1>
+            <p>
+              Educational simulation only. Not for flight planning or
+              navigation.
+            </p>
+            <p>
+              {route.map((a) => a.ident).join(" → ")} · UTC start{" "}
+              {trip.startUtc} · {profile.manufacturer} {profile.model}{" "}
+              {profile.variant}
+            </p>
+            <p>
+              Wind {trip.windKt} kt from {trip.windFrom}° true; distance
+              multiplier {trip.multiplier}; starting {trip.startingGal} US gal;
+              reserve {trip.reserveGal} US gal. {profile.assumptions}{" "}
+              {profile.verification}
+            </p>
+            <p>
+              {(trip.economics ?? defaultEconomics).mode} ·{" "}
+              {(trip.economics ?? defaultEconomics).basis} · USD{" "}
+              {(trip.economics ?? defaultEconomics).hourlyUsd}/h ·{" "}
+              {(trip.economics ?? defaultEconomics).travelers} traveler(s).
+            </p>
+          </header>
+          <CostReport trip={trip} r={result} cost={cost!} />
+          <TripResults r={result} capacity={profile.capacity} route={route} />
           <div className="trip-actions">
-            <button onClick={() => downloadTrip(tripCsv(result), "csv")}>
+            <button onClick={() => window.print()}>
+              Print scenario summary
+            </button>
+            <button onClick={() => downloadTrip(tripCsv(result, cost), "csv")}>
               Export CSV
             </button>
             <button
               onClick={() =>
-                downloadTrip(tripJson(trip, profile, result), "json")
+                downloadTrip(
+                  tripJson(trip, profile, result, cost, name),
+                  "json",
+                )
               }
             >
               Export JSON
@@ -490,14 +908,16 @@ export function TripSimulator({
         <p>
           Constant true wind and phase TAS on each initial great-circle bearing.
           The multiplier represents extra distance, not ATC routing. Climb and
-          descent use 500 ft/min relative to a common field level; short legs
-          scale both phases. No terrain or airspace modeling.
+          descent use the profile's independent vertical rates relative to a
+          common field level; short legs scale both phases. No terrain or
+          airspace modeling.
         </p>
         <p>
           Only airborne phases, taxi and startup burn fuel. Initial fuel is
           valued at departure price; purchases update the weighted average cost
           of fuel on board. Reserve is a user assumption checked before buying
-          fuel, not a regulatory determination. All times are UTC.
+          fuel, not a regulatory determination. The ledger uses UTC; timeline
+          displays can use airport-local time.
         </p>
       </details>
       {picker !== null && (
@@ -505,7 +925,10 @@ export function TripSimulator({
           title={
             picker === -1 ? "Select departure airport" : "Select destination"
           }
-          close={() => pick(null)}
+          close={() => {
+            pick(null);
+            setInsert(null);
+          }}
         >
           <AirportPicker airports={airports} onPick={choose} />
         </Dialog>

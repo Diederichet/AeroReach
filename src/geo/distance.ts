@@ -1,6 +1,13 @@
 type Point = { lat: number; lon: number };
 export const statuteMiles = (nm: number) => (nm * 1852) / 1609.344;
 export function bearingTrue(a: Point, b: Point) {
+  const difference = Math.abs(a.lon - b.lon) % 360;
+  if (
+    (a.lat === b.lat && difference === 0) ||
+    Math.abs(a.lat) === 90 ||
+    (a.lat === -b.lat && difference === 180)
+  )
+    return null;
   const lat1 = radians(a.lat),
     lat2 = radians(b.lat),
     delta = radians(b.lon - a.lon);
@@ -19,6 +26,11 @@ export function bearingTrue(a: Point, b: Point) {
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
 // IUGG mean Earth radius, converted from metres to nautical miles.
 export function distanceNm(a: Point, b: Point): number {
+  if (
+    a.lat === b.lat &&
+    (Math.abs(a.lat) === 90 || Math.abs(a.lon - b.lon) % 360 === 0)
+  )
+    return 0;
   const h =
     Math.sin(radians(b.lat - a.lat) / 2) ** 2 +
     Math.cos(radians(a.lat)) *

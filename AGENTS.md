@@ -16,6 +16,8 @@ Use strict TypeScript and React for presentation. Keep models and search in `src
 
 ## Tests and releases
 
+Capture the existing interactive-study results before changing profile defaults or simulation arithmetic. Reconcile time, distance, fuel and USD against individual ledger entries using independent hand-calculated fixtures. Charge intermediate startup to the departing leg, and check arrival reserves before purchases. Keep evidence specific to the field and variant; preserve historical itinerary snapshots when migrating storage.
+
 Run the README quality gates before release. Test geometry/engine changes in Vitest, ingestion changes with Python unittest and interactive workflows on desktop and mobile in Playwright. E2E tests must not need a third-party tile service. Tests tied to the southeastern release inventory should be updated intentionally if the release scope changes.
 
 Use native buttons, links, selects and dialogs; preserve visible focus, text alternatives to the map, mobile navigation and table alternatives to charts. Test production output under a repository base path, not only the Vite dev server. Keep docs and the visible safety statement current. Never claim a deployment was published without verification.

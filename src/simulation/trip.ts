@@ -1,6 +1,17 @@
 import { activities, itinerary, type Field, type Trip } from "../domain/trip";
-import { validProfile, type Profile } from "../domain/profiles";
+import {
+  validProfile,
+  fieldKeys,
+  performanceFields,
+  type Profile,
+} from "../domain/profiles";
 import { distanceNm, bearingTrue } from "../geo/distance";
+export function belowReserve(fuel: number, reserve: number) {
+  // The forward projection and inverse distance can disagree at an exact
+  // boundary. Cap the allowance at a billionth of a gallon and scale it
+  // down for tiny quantities, so an empty tank cannot fund positive burn.
+  return reserve - fuel > 1e-9 * Math.min(1, reserve);
+}
 export function groundSpeed(
   tas: number,
   wind: number,
@@ -12,7 +23,9 @@ export function groundSpeed(
   const angle = ((from - track) * Math.PI) / 180,
     cross = wind * Math.sin(angle);
   if (Math.abs(cross) > tas) return null;
-  const gs = Math.sqrt(tas * tas - cross * cross) - wind * Math.cos(angle);
+  const ratio = cross / tas;
+  const gs =
+    tas * Math.sqrt((1 - ratio) * (1 + ratio)) - wind * Math.cos(angle);
   return Number.isFinite(gs) && gs > 1e-9 ? gs : null;
 }
 type Kind = "air" | "ground" | "off";
@@ -31,6 +44,8 @@ interface Event {
   remainingGal: number;
 }
 interface Leg {
+  takeoffMs: number;
+  dwellMin: number;
   from: string;
   to: string;
   directNm: number;
@@ -56,10 +71,20 @@ export function simulate(
   p: Profile,
   fields: ReadonlyMap<string, Field>,
 ) {
-  if (!validProfile(p))
-    throw new Error(
-      "Check aircraft identity, speeds, capacity and fuel rates.",
+  if (!validProfile(p)) {
+    const key = fieldKeys.find(
+      (k) =>
+        !Number.isFinite(p?.[k]) ||
+        (k === "heightFt" || k === "groundGph" ? p[k] < 0 : p[k] <= 0),
     );
+    if (key)
+      throw new Error(
+        "Edit aircraft profile: check " + performanceFields[key] + ".",
+      );
+    throw new Error(
+      "Check aircraft identity and evidence, or select a bundled aircraft profile.",
+    );
+  }
   for (const key of [
     "startingGal",
     "reserveGal",
@@ -93,7 +118,11 @@ export function simulate(
       Math.abs(a.lat) > 90 ||
       Math.abs(a.lon) > 180
     )
-      throw new Error("Airport or coordinates unavailable: " + id);
+      throw new Error(
+        "Airport or coordinates unavailable: " +
+          id +
+          ". Select a replacement airport in the itinerary.",
+      );
     return a;
   }
   function price(id: string) {
@@ -101,9 +130,11 @@ export function simulate(
     nonnegative(value, "fuel price at " + id);
     return value;
   }
+  let origin = field(t.departure);
   let fuel = t.startingGal,
     unitCost = price(t.departure),
     clock = startMs,
+    elapsedMin = 0,
     leg = 1,
     burnCost = 0,
     expenditure = 0;
@@ -119,8 +150,8 @@ export function simulate(
     bought = 0,
     purchaseCostUsd = 0,
   ) {
-    const burned = (minutes / 60) * gph;
-    if (burned > fuel + 1e-9)
+    const required = (minutes / 60) * gph;
+    if (!Number.isFinite(required) || belowReserve(fuel, required))
       throw new Error(
         "Leg " +
           leg +
@@ -128,12 +159,15 @@ export function simulate(
           label +
           ": insufficient simulated fuel before the next purchase.",
       );
-    fuel = Math.max(0, fuel - burned) + bought;
+    const burned = Math.min(required, fuel);
+    fuel = fuel - burned + bought;
     burnCost += burned * unitCost;
-    const endMs = clock + minutes * 60000;
+    elapsedMin += minutes;
+    const endMs = startMs + elapsedMin * 60000;
     if (
       !Number.isFinite(new Date(endMs).getTime()) ||
-      !Number.isFinite(burnCost + expenditure)
+      !Number.isFinite(burnCost) ||
+      !Number.isFinite(expenditure)
     )
       throw new Error("Scenario exceeds numeric or calendar limits.");
     events.push({
@@ -152,21 +186,34 @@ export function simulate(
     });
     clock = endMs;
   }
-  let origin = field(t.departure);
   const stops = itinerary(t);
   for (const [index, stop] of stops.entries()) {
     leg = index + 1;
-    price(stop.ident);
+    if (!stop || !stop.minutes)
+      throw new Error(
+        "Complete the airport and activity inputs for leg " + leg + ".",
+      );
     const target = field(stop.ident),
       startGal = fuel,
       directNm = distanceNm(origin, target),
       modeledNm = directNm * t.multiplier,
       bearing = directNm ? bearingTrue(origin, target) : null;
+    if (directNm && bearing === null)
+      throw new Error(
+        "Leg " +
+          leg +
+          ": undefined initial true bearing. Choose another departure or split the segment.",
+      );
+    price(stop.ident);
     if (index === 0) {
       event("Preflight preparation", t.preflight, "off");
       event("Initial startup and taxi", t.startup, "ground", p.groundGph);
+    } else {
+      const startup = stops[index - 1]!.minutes.startup;
+      if (startup) event(activities.startup, startup, "ground", p.groundGph);
     }
     const takeoff = clock;
+    const airborneStart = elapsedMin;
     if (bearing !== null) {
       const speed = (tas: number) => {
         const g = groundSpeed(tas, t.windKt, t.windFrom, bearing);
@@ -176,19 +223,19 @@ export function simulate(
           );
         return g;
       };
-      const nominalHours = p.heightFt / 500 / 60;
-      const climb = nominalHours ? speed(p.climbKt) : 0,
-        descent = nominalHours ? speed(p.descentKt) : 0;
-      const nominalNm = (climb + descent) * nominalHours;
+      const up = p.heightFt / p.climbFpm / 60,
+        down = p.heightFt / p.descentFpm / 60;
+      const climb = up ? speed(p.climbKt) : 0,
+        descent = down ? speed(p.descentKt) : 0;
+      const nominalNm = climb * up + descent * down;
       if (!Number.isFinite(nominalNm) || !Number.isFinite(modeledNm))
         throw new Error("Leg " + leg + ": distance exceeds model limits.");
-      const hours =
-        nominalHours * (nominalNm ? Math.min(1, modeledNm / nominalNm) : 0);
+      const scale = nominalNm ? Math.min(1, modeledNm / nominalNm) : 1;
       if (nominalNm > modeledNm)
         warnings.push(
           "Leg " + leg + ": short segment; climb and descent scaled to fit.",
         );
-      event("Climb", hours * 60, "air", p.climbGph, climb * hours);
+      event("Climb", up * scale * 60, "air", p.climbGph, climb * up * scale);
       const cruiseNm = Math.max(0, modeledNm - nominalNm);
       if (cruiseNm)
         event(
@@ -198,18 +245,28 @@ export function simulate(
           p.cruiseGph,
           cruiseNm,
         );
-      event("Descent", hours * 60, "air", p.descentGph, descent * hours);
+      event(
+        "Descent",
+        down * scale * 60,
+        "air",
+        p.descentGph,
+        descent * down * scale,
+      );
     }
     const arrivalMs = clock,
       arrivalGal = fuel;
-    let purchasedGal = 0;
+    const airMin = elapsedMin - airborneStart;
+    let purchasedGal = 0,
+      dwellMin = 0;
     let beforePurchaseGal = arrivalGal;
     for (const key of Object.keys(activities) as (keyof typeof activities)[]) {
       const minutes = stop.minutes?.[key];
       nonnegative(minutes, activities[key]);
+      if (key === "startup") continue; // The next leg owns its outbound engine start.
+      if (key !== "landing") dwellMin += minutes;
       if (key === "refuel") {
         beforePurchaseGal = fuel;
-        if (fuel + 1e-9 < t.reserveGal)
+        if (belowReserve(fuel, t.reserveGal))
           warnings.push(
             "Leg " +
               leg +
@@ -235,13 +292,16 @@ export function simulate(
           );
         const cost = purchasedGal * price(target.ident);
         if (purchasedGal) {
-          unitCost = (fuel * unitCost + cost) / (fuel + purchasedGal);
+          const fraction = purchasedGal / (fuel + purchasedGal);
+          unitCost =
+            unitCost * (fuel / (fuel + purchasedGal)) +
+            price(target.ident) * fraction;
           expenditure += cost;
         }
         if (minutes || purchasedGal)
           event(activities[key], minutes, "off", 0, 0, purchasedGal, cost);
-      } else if (minutes && !(key === "startup" && leg === stops.length)) {
-        const running = key === "landing" || key === "startup";
+      } else if (minutes) {
+        const running = key === "landing";
         event(
           activities[key],
           minutes,
@@ -262,7 +322,9 @@ export function simulate(
       endGal: fuel,
       purchasedGal,
       arrivalMs,
-      airMin: (arrivalMs - takeoff) / 60000,
+      airMin,
+      takeoffMs: takeoff,
+      dwellMin,
     });
     origin = target;
   }
@@ -293,7 +355,8 @@ export function simulate(
     groundMin,
     offMin: time("off"),
     engineMin: airMin + groundMin,
-    elapsedMin: (clock - startMs) / 60000,
+    elapsedMin,
+    dwellMin: legs.reduce((sum, l) => sum + l.dwellMin, 0),
     endMs: clock,
     remainingGal: fuel,
     reserveMarginGal: fuel - t.reserveGal,

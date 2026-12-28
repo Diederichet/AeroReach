@@ -1338,3 +1338,163 @@ dialog::backdrop {
   background: #117560;
   height: 12px;
 }
+.drag-stop {
+  cursor: grab;
+  color: #38695b;
+  padding: 0.4rem;
+}
+.breakdown {
+  display: grid;
+  gap: 0.55rem;
+}
+.breakdown > div {
+  display: grid;
+  grid-template-columns: minmax(9rem, 1fr) minmax(8rem, 2fr);
+  gap: 0.7rem;
+  align-items: center;
+}
+.breakdown dd {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+}
+.breakdown meter {
+  flex: 1;
+  min-width: 2rem;
+}
+.print-only {
+  display: none;
+}
+@media print {
+  .sidebar,
+  .topbar,
+  .skip,
+  .scrim,
+  .trip-actions,
+  .trip-work > details,
+  .trip-work button,
+  .trip-work select {
+    display: none !important;
+  }
+  .trip-work > :has(~ .print-only) {
+    display: none !important;
+  }
+  .print-only {
+    display: block;
+  }
+  .shell,
+  .workspace,
+  main,
+  .trip-work {
+    display: block !important;
+    width: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .trip-work .panel {
+    box-shadow: none;
+    border: 0;
+    padding: 0.4rem 0;
+    margin: 0.5rem 0;
+  }
+  .table-scroll {
+    overflow: visible;
+  }
+  .trip-work table {
+    min-width: 0;
+    font-size: 8pt;
+    white-space: normal;
+  }
+  .trip-work td,
+  .trip-work th {
+    padding: 3pt;
+    white-space: normal;
+  }
+  tr,
+  .trip-work h2 {
+    break-inside: avoid;
+  }
+  .trip-work h2 {
+    break-after: avoid;
+  }
+}
+.trip-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(12rem, 16rem);
+  align-items: center;
+  column-gap: 1rem;
+}
+.trip-intro > .trip-actions {
+  grid-column: 1/-1;
+  grid-row: 2;
+  margin-bottom: 0;
+  border-top: 1px solid #d6e2d9;
+  padding-top: 0.7rem;
+}
+.trip-intro > label {
+  grid-column: 2;
+  grid-row: 1;
+}
+.trip-intro h2 {
+  margin: 0;
+}
+.trip-work select,
+.trip-work input:not([type="checkbox"]) {
+  max-width: 100%;
+  min-width: 0;
+}
+.trip-intro select,
+.trip-work fieldset select,
+.trip-work .content > label input {
+  border: 1px solid #bfcfc5;
+  border-radius: 0.4rem;
+  padding: 0.55rem;
+  background: white;
+}
+.trip-work .trip-actions button,
+.trip-work > section > button:not(.route-field) {
+  background: #f5f8f5;
+  border: 1px solid #bfcfc5;
+  border-radius: 0.45rem;
+  color: #234d42;
+}
+.trip-work .trip-actions button:hover:not(:disabled) {
+  background: #e7f1e9;
+}
+.trip-work section:focus,
+.trip-work h2:focus {
+  outline-offset: 4px;
+}
+@media (max-width: 620px) {
+  .trip-intro {
+    display: block;
+  }
+  .trip-intro > label {
+    margin-top: 0.8rem;
+  }
+  .trip-work .inputs label {
+    min-width: 0;
+  }
+  .trip-work .breakdown > div {
+    grid-template-columns: 1fr;
+  }
+}
+@media print {
+  .trip-work .table-scroll table td,
+  .trip-work .table-scroll table th {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .trip-work .content {
+    break-inside: auto;
+  }
+}
+.drag-stop {
+  touch-action: none;
+  user-select: none;
+}
+.drag-stop:active {
+  cursor: grabbing;
+  background: #d9ece0;
+}

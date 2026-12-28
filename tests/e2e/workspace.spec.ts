@@ -308,3 +308,114 @@ test("opens all five experiments with matching assumptions and refreshes nested 
   }
   expect(errors).toEqual([]);
 });
+test("keeps a legacy itinerary editable when its departure has left the inventory", async ({
+  page,
+}) => {
+  await page.getByRole("link", { name: "Open trip simulator" }).click();
+  await page.getByRole("button", { name: "Save itinerary" }).click();
+  await page.evaluate(() => {
+    const key = "aeroreach.trip-library.v2";
+    const saved = JSON.parse(localStorage.getItem(key)!);
+    saved.version = 1;
+    const s = saved.trips[0];
+    s.name = "Legacy trip";
+    s.trip.departure = "NO-LONGER-HERE";
+    s.profile.version = 1;
+    delete s.profile.climbFpm;
+    delete s.profile.descentFpm;
+    delete s.profile.evidence;
+    s.profile.cruiseKt = 101;
+    localStorage.setItem("aeroreach.trip-library.v1", JSON.stringify(saved));
+    localStorage.removeItem(key);
+  });
+  await page.reload();
+  await page.getByLabel("Load itinerary").selectOption("Legacy trip");
+  await expect(page.getByRole("alert")).toContainText(
+    "Select a replacement airport",
+  );
+  await page.getByRole("button", { name: /Departure NO-LONGER-HERE/ }).click();
+  await page.getByLabel("Search airports").fill("KLQK");
+  await page.getByRole("button", { name: /KLQK.*Pickens/ }).click();
+  await page.getByText("Edit aircraft profile", { exact: true }).click();
+  await expect(page.getByLabel("Cruise TAS (kt)", { exact: true })).toHaveValue(
+    "101",
+  );
+  await expect(page.getByLabel("Modeled climb rate")).toHaveValue("500");
+  await page.getByLabel("Modeled descent rate").fill("750");
+  await page.getByRole("button", { name: "Save itinerary" }).click();
+  await expect(
+    page.getByText("Saved in this browser.", { exact: true }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => !!localStorage.getItem("aeroreach.trip-library.v1"),
+    ),
+  ).toBe(true);
+});
+test("edits a turnaround, prices a rental and round-trips a saved scenario", async ({
+  page,
+}, info) => {
+  await page.goto("./#trip");
+  await page.getByLabel("Load example").selectOption("Lunch trip");
+  const first = page.getByRole("group", {
+    name: "Arrival stop 1",
+    exact: true,
+  });
+  await first.getByText("Stop activities", { exact: true }).click();
+  await first.getByLabel("Turnaround preset").selectOption("Sightseeing stop");
+  await first.getByLabel("Meals or sightseeing").fill("75");
+  await expect(first.getByLabel("Turnaround preset")).toHaveValue(
+    "Custom stop",
+  );
+  await first.getByRole("button", { name: "Insert before" }).click();
+  await page.getByLabel("Search airports").fill("KLQK");
+  await page.getByRole("button", { name: /KLQK.*Pickens/ }).click();
+  await first.getByRole("button", { name: "Duplicate stop" }).click();
+  await first.getByRole("button", { name: "Remove", exact: true }).click();
+  const second = page.getByRole("group", {
+    name: "Arrival stop 2",
+    exact: true,
+  });
+  if (info.project.name === "desktop")
+    await first.locator(".drag-stop").dragTo(second.locator(".drag-stop"));
+  else await first.getByRole("button", { name: "Move down" }).click();
+  await expect(
+    first.getByRole("button", { name: /Destination KAHN/ }),
+  ).toBeVisible();
+  await page.getByLabel("Aircraft cost model").selectOption("Dry rental");
+  await page.getByLabel("Hourly rate").fill("120");
+  await page.getByLabel("Billing basis").selectOption("Specified hours");
+  await page.getByLabel("Billable hours").fill("2");
+  await page.getByLabel("Timeline clock").selectOption("Leg destination local");
+  await expect(
+    page.getByText(/GMT-4.*America\/New_York/).first(),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Duplicate trip", exact: true })
+    .click();
+  await page.getByLabel("Itinerary name").fill("Edited circuit");
+  await page.getByRole("button", { name: "Rename saved trip" }).click();
+  await page.getByLabel("Search saved trips").fill("Edited");
+  await expect(page.getByLabel("Load itinerary").locator("option")).toHaveCount(
+    2,
+  );
+  const promise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export saved entry" }).click();
+  const download = await promise;
+  await page.getByLabel("Import scenario JSON").setInputFiles({
+    name: "circuit.json",
+    mimeType: "application/json",
+    buffer: readFileSync((await download.path())!),
+  });
+  await expect(page.getByText("Imported as Edited circuit (2).")).toBeVisible();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Delete saved trip" }).click();
+  await expect(page.getByLabel("Load itinerary").locator("option")).toHaveCount(
+    2,
+  );
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator(".print-only")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Travel costs", exact: true }),
+  ).not.toBeVisible();
+});

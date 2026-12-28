@@ -22,7 +22,7 @@ The cruise-only baseline explorer uses D ≤ V × time budget, excludes the orig
 
 Direct distance uses the same sphere; initial true bearing uses the spherical forward azimuth. One statute mile is 1,609.344 m. The scenario distance multiplier (at least one) stretches distance without changing the bearing; it does not predict an ATC clearance. For wind **from** direction F, track T, wind speed W and phase true airspeed V, crosswind is W sin(F − T), and groundspeed is √(V² − crosswind²) − W cos(F − T). Angles are converted to radians. Impossible crosswind correction or nonpositive groundspeed stops the calculation; a coincident pair has no bearing or flight time.
 
-Cruise height is relative to a common modeled field elevation, not an MSL clearance. Nominal climb and descent minutes each equal height in feet / 500 ft per minute. Each covers its own groundspeed × hours. Cruise uses only the remaining distance. If both transitions cannot fit, scale both durations by modeled distance / nominal transition distance and omit cruise.
+Cruise height is relative to a common modeled field elevation, not terrain clearance or an MSL altitude. Each transition takes height (ft) divided by its own rate (ft/min); both rates default to 500. Each covers its own groundspeed × hours. Cruise uses only the remaining distance. If the transitions cannot fit, scale both durations by modeled distance / nominal transition distance and omit cruise. Coincident coordinates (including ±180° longitude aliases) have no airborne phase; a nonzero leg without a unique initial true bearing is rejected rather than assigning an arbitrary wind correction.
 
 The chronological ledger advances an absolute UTC clock. Airborne phases use their respective fuel flows; startup/run-up and landing/taxi use the ground flow. All other activities are engine-off, including the separate shutdown processing allowance. The initial timestamp starts preflight, landing time ends descent, and the trip ends after final processing. No next-startup is charged at the last stop.
 
@@ -30,7 +30,41 @@ Fuel burned = event minutes / 60 × event flow. Reaching a negative inventory st
 
 Hand-check: a 60 NM equatorial leg with no wind or transitions at 120 kt and 10 US gal/h takes 30 minutes and burns 5 US gal. Starting with 9 leaves 4, below a 5-gallon reserve. Buying 6 at USD 8 costs USD 48 and leaves 10 for the return. With initial fuel valued at USD 6/gal, the return burns USD 36 of fuel. Both flights plus a 40-minute visit take 100 minutes; ending fuel is 5 US gal.
 
-The fuel chart pairs the quantity immediately before purchase (after landing taxi) with the quantity after all stop activities. At an intermediate stop, the second reading includes fuel burned during the next startup. For example, landing with 5 US gal and taxiing for 10 minutes at 3 US gal/h leaves 4.5 US gal. Against a 5 US gal assumption, this triggers a warning even if a subsequent 25.5 US gal purchase fills a 30 US gal tank.
+The fuel chart pairs the quantity immediately before purchase (after landing taxi) with the end-of-stop quantity **before the next startup**. For example, landing with 5 US gal and taxiing for 10 minutes at 3 US gal/h leaves 4.5 US gal. Against a 5 US gal assumption, this triggers a warning even if a subsequent 25.5 US gal purchase fills a 30 US gal tank.
+
+**Which clock?** Airborne time runs from takeoff to touchdown. Engine time adds startup, run-up and taxi. Destination dwell counts engine-off stop activities (including shutdown processing, refueling and visits), not initial preflight or final arrival processing. Elapsed time includes all of these once. The ledger accumulates durations in minutes and adds the UTC start instant to obtain timestamps; local daylight saving transitions do not change durations.
+
+### Trip Intelligence audit and study baseline
+
+The [study regression](../tests/unit/studies.test.ts) captures all outputs of the bundled studies at commit `837cb2e` before changing the engine. Reproduce the comparison with `npm test -- tests/unit/studies.test.ts`. The 2,791 candidates still yield 1,349 matches for the calm Skyhawk and 1,196 for the Archer. The west wind removes 188 and adds 97 relative to calm.
+
+| Study trip                     | Elapsed min | Consumption USD | Ground share |
+| ------------------------------ | ----------: | --------------: | -----------: |
+| Skyhawk to Athens, calm        |   55.394238 |       38.954814 |   27.078629% |
+| Archer to Athens, calm         |   55.147331 |       42.147331 |   27.199866% |
+| Skyhawk circuit, quick stops   |  200.678578 |      138.910720 |   27.407011% |
+| Skyhawk circuit, longer visits |  260.678578 |      138.910720 |   44.115631% |
+| Skyhawk to Athens, west wind   |   63.159742 |       45.943768 |   23.749305% |
+
+All five outputs agree before and after at the precision shown. Summing durations before adding the UTC epoch changed elapsed results by less than 0.000000001 minute. Moving startup to the outbound leg changes intermediate end/start quantities but not overall burn or cost: 10 minutes at 3 US gal/h moves 0.5 US gal from the arriving leg to the departing leg.
+
+The [independent audit fixture](../tests/unit/audit.test.ts) checks two 60 NM legs, 12 US gal initially at USD 6/gal and a purchase of 3.5 US gal at USD 10/gal. At the stop, 6.5 gal plus the purchase gives 10 gal valued at USD 74. The next startup draws from that blended inventory. The trip burns 11.2 gal, leaves 4.3 gal and reconciles **USD 72 + USD 35 = USD 75.18 consumed + USD 31.82 remaining**. The 129 elapsed minutes include 60 airborne, 24 ground engine-on, 27 destination dwell and 18 initial/final processing. Tests also exercise capacity-limited purchases, pre-purchase reserve shortfalls, asymmetric and compressed transitions, wind limits, UTC rollover and unusable inputs.
+
+### Aircraft evidence and saved scenarios
+
+Open **Edit aircraft profile → Evidence by performance field** for the variant, conditions, source link, PDF page and identified revision. Null source details mean unknown or not applicable. In the [profile library](../src/domain/profiles.ts), usable capacity is documented for the standard-tank 152, 172S, 182T, Archer III and Arrow III. Only the 172S and 182T use a specific documented cruise TAS/flow pair, held constant rather than extrapolated. The PA-28-140 and SR22 G7 references do not verify the scenario values; those inputs remain provisional. All seven use provisional climb/descent speeds, flows and vertical rates, ground burn and cruise height. No existing preset numeric value was replaced.
+
+Library schema 2 reads version 1 without modifying the original storage key. Old itineraries retain their embedded aircraft values and receive the historical 500 ft/min vertical rates. Legacy custom fields lack an edit history and are treated as user-supplied, not promoted to manufacturer evidence. A new field edit changes only that field's attribution. If records cannot be read, intact siblings remain accessible when the container can be parsed. Saving is blocked rather than discarding unreadable data; the simulator can export both raw storage keys. Missing airports require explicit replacement, not automatic rerouting.
+
+## Trip expenses, cash and clocks
+
+Fuel-only mode charges the ledger's consumed inventory value plus any entered stop expenses. Dry rental and operating-cost modes also add hourly charges. Wet rental includes consumption in its hourly rate: only actual modeled purchases less explicitly entered reimbursements are added. A stop reimbursement cannot exceed that stop's purchase. Net cash substitutes purchases for consumed value in the non-wet modes; it excludes the historical cost of starting inventory. Cash is an alternative measure, not an extra cost. Reimbursements are assumed received, not independently verified.
+
+Billable time is engine minutes / 60, airborne minutes / 60, or the entered trip hours. Specified hours are allocated to legs in proportion to engine time (equally if every leg has zero engine time). Landing, ramp/handling, parking, overnight and miscellaneous fees are entered per stop; no duration causes an automatic fee. Per-NM cost divides by summed modeled NM, per-traveler by the positive whole-number party size, and per-destination by distinct visited identifiers other than departure. A zero denominator is reported as unavailable. Rounding is for display only.
+
+Hand-check: a 30-minute flight burns 5 US gal valued at USD 6/gal, buys 2 gal at USD 8/gal, and incurs USD 15 in fees. Six additional ground engine minutes give 0.6 engine hours. Dry rental at USD 100/engine hour costs USD 105; net cash is USD 91. Wet rental billed for two specified hours with a USD 10 reimbursement costs USD 221, not USD 251. The fuel ledger is identical in both scenarios.
+
+UTC remains authoritative. “Departure local” uses the initial departure's zone throughout; “Leg destination local” uses each leg's destination zone throughout that leg. The browser's IANA rules format the instant, including its numeric offset during a repeated hour. Zones are resolved by exact airport coordinates against the pinned [timezone-boundary-builder data](https://github.com/evansiroky/timezone-boundary-builder) via geo-tz/all 8.1.4. The derived zone index is licensed under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), © OpenStreetMap contributors. Missing or ambiguous coordinates do not get a guessed state-wide zone; the timeline labels the UTC fallback. Calculations never depend on local-clock formatting.
 
 ## Destination accessibility
 

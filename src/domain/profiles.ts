@@ -1,4 +1,6 @@
 export const performanceFields = {
+  climbFpm: "Modeled climb rate (ft/min)",
+  descentFpm: "Modeled descent rate (ft/min)",
   cruiseKt: "Cruise TAS (kt)",
   cruiseGph: "Cruise burn (US gal/h)",
   climbKt: "Climb TAS (kt)",
@@ -9,8 +11,23 @@ export const performanceFields = {
   groundGph: "Ground burn (US gal/h)",
   heightFt: "Cruise height above modeled field (ft)",
 };
-export type Profile = Record<keyof typeof performanceFields, number> & {
-  version: 1;
+export type PerformanceField = keyof typeof performanceFields;
+export const fieldKeys = Object.keys(performanceFields) as PerformanceField[];
+export interface Evidence {
+  status:
+    | "Manufacturer documentation"
+    | "Performance table"
+    | "Provisional assumption"
+    | "User override";
+  variant: string;
+  conditions: string;
+  url: string | null;
+  revision: string | null;
+  page: number | null;
+}
+export type Profile = Record<PerformanceField, number> & {
+  version: 2;
+  evidence: Record<PerformanceField, Evidence>;
   id: string;
   baseId: string;
   manufacturer: string;
@@ -27,15 +44,54 @@ function profile(
   model: string,
   variant: string,
   performance: Record<
-    Exclude<keyof typeof performanceFields, "heightFt">,
+    Exclude<PerformanceField, "heightFt" | "climbFpm" | "descentFpm">,
     number
   >,
   source: string,
   verified = false,
   cruiseChart?: { url: string; conditions: string },
 ): Profile {
+  const evidence = {} as Profile["evidence"];
+  const variantName = [manufacturer, model, variant].join(" ");
+  const capacityEditions: Record<string, string> = {
+    "152": "1978 model handbook; revision not identified",
+    "PA-28-181": "VB-1611, issued July 12, 1995; page revision not identified",
+    "PA-28R-201":
+      "VB-870, issued December 21, 1976; page revision not identified",
+  };
+  for (const field of fieldKeys) {
+    const chart =
+      field === "cruiseKt" || field === "cruiseGph" ? cruiseChart : undefined;
+    const url =
+      chart?.url ?? (field === "capacity" && verified ? source : null);
+    const page = url?.match(/#page=(\d+)/);
+    evidence[field] = {
+      status: chart
+        ? "Performance table"
+        : url
+          ? "Manufacturer documentation"
+          : "Provisional assumption",
+      variant: variantName,
+      conditions:
+        chart?.conditions ??
+        (url
+          ? "Published usable volume for the indicated tank configuration."
+          : "Constant educational scenario input; not a verified performance point."),
+      url,
+      revision:
+        chart && model === "182T"
+          ? "Revision 1, 20 December 2007"
+          : field === "capacity" && url
+            ? (capacityEditions[model] ?? null)
+            : null,
+      page: page ? Number(page[1]) : null,
+    };
+  }
   return {
-    version: 1,
+    version: 2,
+    evidence,
+    climbFpm: 500,
+    descentFpm: 500,
     id: model,
     baseId: model,
     manufacturer,
@@ -55,7 +111,7 @@ function profile(
         ? cruiseChart.conditions +
           " Held constant even when scenario height changes. "
         : "") +
-      "Constant phase speeds and fuel flows; level reference fields, 500 ft/min climb and descent.",
+      "Constant phase speeds and fuel flows; level reference fields. Modeled height is not terrain clearance.",
     notes:
       "No weight, temperature, mixture, power-setting or serial-number corrections.",
   };
@@ -189,9 +245,30 @@ export const profiles = [
     "https://cirrusaircraft.com/wp-content/uploads/2024/01/International_SR22_PriceList_2025_G7.pdf#page=4",
   ),
 ];
+export function overridden(
+  p: Profile,
+  key: PerformanceField,
+  value: number,
+): Profile {
+  return {
+    ...p,
+    [key]: value,
+    evidence: {
+      ...p.evidence,
+      [key]: {
+        status: "User override",
+        variant: [p.manufacturer, p.model, p.variant].join(" "),
+        conditions: "Entered scenario value, not independently verified.",
+        revision: null,
+        page: null,
+        url: null,
+      },
+    },
+  };
+}
 export function validProfile(p: Profile) {
   return (
-    p?.version === 1 &&
+    p?.version === 2 &&
     [
       p.id,
       p.baseId,
@@ -203,9 +280,28 @@ export function validProfile(p: Profile) {
       p.assumptions,
       p.notes,
     ].every((x) => typeof x === "string" && x.trim()) &&
-    Object.keys(performanceFields).every((key) => {
-      const n = p[key as keyof typeof performanceFields];
+    /^https?:\/\//.test(p.source) &&
+    (p.cruiseReference === undefined ||
+      (typeof p.cruiseReference === "string" &&
+        /^https?:\/\//.test(p.cruiseReference))) &&
+    fieldKeys.every((key) => {
+      const n = p[key],
+        evidence = p.evidence?.[key];
       return (
+        evidence &&
+        [
+          "User override",
+          "Provisional assumption",
+          "Manufacturer documentation",
+          "Performance table",
+        ].includes(evidence.status) &&
+        typeof evidence.variant === "string" &&
+        typeof evidence.conditions === "string" &&
+        (evidence.revision === null || typeof evidence.revision === "string") &&
+        (evidence.page === null || Number.isInteger(evidence.page)) &&
+        (evidence.url === null ||
+          (typeof evidence.url === "string" &&
+            /^https?:\/\//.test(evidence.url))) &&
         Number.isFinite(n) &&
         (key === "heightFt" || key === "groundGph" ? n >= 0 : n > 0)
       );

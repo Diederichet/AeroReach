@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { version } from "../package.json";
 import {
   Activity,
   ArrowRight,
@@ -284,8 +285,8 @@ function Workspace({ data }: { data: Snapshot }) {
           <footer className="disclaimer">
             <ShieldCheck size={16} />
             <span>
-              Educational travel simulator. Not for operational flight planning
-              or navigation.
+              AeroReach {version} · Educational travel simulator. Not for
+              operational flight planning or navigation.
             </span>
           </footer>
         </main>

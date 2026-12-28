@@ -2,7 +2,7 @@ import { type Airport } from "../domain/models";
 import { type Profile } from "../domain/profiles";
 import { newTrip, type Field } from "../domain/trip";
 import { distanceNm } from "../geo/distance";
-import { simulate } from "./trip";
+import { simulate, belowReserve } from "./trip";
 
 export const defaults = {
   origin: "KGMU",
@@ -130,7 +130,7 @@ export function evaluate(
   try {
     const m = estimate(s, p, a.ident, fields);
     row.metrics = m;
-    if (m.remaining + 1e-9 < s.reserve) reasons.push("Fuel reserve");
+    if (belowReserve(m.remaining, s.reserve)) reasons.push("Fuel reserve");
     if (s.maxCost !== null && m.cost > s.maxCost + 1e-9)
       reasons.push("Fuel cost");
     if (duration(m, s) > s.minutes + 1e-8) reasons.push("Time budget");
@@ -234,7 +234,7 @@ export function contour(
         const m = estimate(s, p, dest.ident, fields);
         if (
           duration(m, s) <= minutes &&
-          m.remaining + 1e-9 >= s.reserve &&
+          !belowReserve(m.remaining, s.reserve) &&
           (s.maxCost === null || m.cost <= s.maxCost)
         ) {
           lo = mid;

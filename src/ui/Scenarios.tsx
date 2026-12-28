@@ -336,7 +336,7 @@ export function Library() {
         approved aircraft performance data.
       </p>
       <section className="panel content">
-        <h2>Trip simulator models · version 1</h2>
+        <h2>Trip simulator models · profile schema 2</h2>
         <ul>
           {profiles.map((p) => (
             <li key={p.id}>

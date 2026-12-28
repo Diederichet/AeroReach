@@ -1,4 +1,38 @@
 import type { Airport } from "./models";
+import type { Preset } from "./turnaround";
+export const feeLabels = {
+  landing: "Landing",
+  handling: "Ramp and handling",
+  parking: "Parking",
+  overnight: "Overnight",
+  misc: "Miscellaneous",
+} as const;
+export type Fees = Partial<Record<keyof typeof feeLabels, number>>;
+export const costModes = [
+  "Fuel only",
+  "Wet rental",
+  "Dry rental",
+  "Operating costs",
+] as const;
+export const billingBases = [
+  "Engine time",
+  "Airborne time",
+  "Specified hours",
+] as const;
+export interface Economics {
+  mode: (typeof costModes)[number];
+  basis: (typeof billingBases)[number];
+  hourlyUsd: number;
+  hours: number;
+  travelers: number;
+}
+export const defaultEconomics: Economics = {
+  mode: "Fuel only",
+  basis: "Engine time",
+  hourlyUsd: 0,
+  hours: 0,
+  travelers: 1,
+};
 export type Field = Pick<Airport, "ident" | "lat" | "lon">;
 export const activities = {
   landing: "Landing and taxi",
@@ -11,6 +45,9 @@ export const activities = {
   startup: "Startup, taxi and run-up",
 };
 export type Stop = {
+  fees?: Fees;
+  reimbursementUsd?: number;
+  preset?: Preset;
   ident: string;
   purchase: "none" | "quantity" | "full";
   gallons: number;
@@ -32,6 +69,7 @@ export const newStop = (ident: string): Stop => ({
   },
 });
 export interface Trip {
+  economics?: Economics;
   departure: string;
   stops: Stop[];
   roundTrip: boolean;

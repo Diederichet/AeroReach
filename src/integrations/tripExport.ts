@@ -1,10 +1,21 @@
 import type { Profile } from "../domain/profiles";
 import type { Trip } from "../domain/trip";
 import type { Result } from "../simulation/trip";
-export const tripJson = (trip: Trip, profile: Profile, result: Result) =>
-  JSON.stringify({ version: 1, trip, profile, result }, null, 2);
-export function tripCsv(result: Result) {
-  const records = result.events.map((e) => ({
+import type { ExpenseReport } from "../simulation/expenses";
+export const tripJson = (
+  trip: Trip,
+  profile: Profile,
+  result: Result,
+  cost?: ExpenseReport,
+  name?: string,
+) =>
+  JSON.stringify(
+    { version: cost ? 2 : 1, name, trip, profile, result, expenses: cost },
+    null,
+    2,
+  );
+export function tripCsv(result: Result, cost?: ExpenseReport) {
+  const records = result.events.map((e, i) => ({
     leg: e.leg,
     from: result.legs[e.leg - 1]!.from,
     to: result.legs[e.leg - 1]!.to,
@@ -18,6 +29,14 @@ export function tripCsv(result: Result) {
     remainingUSGal: e.remainingGal,
     consumptionUSD: e.burnCostUsd,
     purchaseUSD: e.purchaseCostUsd,
+    ...(cost
+      ? {
+          tripCostAllocationUSD:
+            result.events[i + 1]?.leg !== e.leg
+              ? cost.legs[e.leg - 1]!.totalUsd
+              : 0,
+        }
+      : {}),
   }));
   const cell = (value: unknown) =>
     '"' + String(value).replaceAll('"', '""') + '"';
