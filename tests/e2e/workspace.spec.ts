@@ -268,3 +268,43 @@ test("selects an evaluated airport on the map and compares aircraft without losi
   ).toBeVisible();
   await expect(page.locator("#reach-selection")).toContainText("KATL");
 });
+
+test("opens all five experiments with matching assumptions and refreshes nested links", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("./#overview");
+  await page.getByText("Try five examples", { exact: false }).click();
+  await page.getByText("Explore three hours").click();
+  await expect(page.locator("#summary")).toBeVisible();
+  await expect(page.getByText("1,349", { exact: true })).toBeVisible();
+  await page.goto("./#insights");
+  await page.getByText("Explore west wind").click();
+  await page.reload();
+  await expect(page.getByLabel("Wind speed (kt)")).toHaveValue("25");
+  await expect(page.getByText("1,258", { exact: true })).toBeVisible();
+  for (const [label, profile, visit] of [
+    ["Load Archer", "PA-28-181", "0"],
+    ["Load 172S", "172S", "0"],
+    ["Load three legs", "172S", "10"],
+    ["Load longer stops", "172S", "40"],
+  ] as const) {
+    await page.goto("./#insights");
+    await page.getByRole("button", { name: label }).click();
+    await expect(
+      page.getByRole("combobox", { name: "Aircraft profile", exact: true }),
+    ).toHaveValue(profile);
+    await expect(page.getByText(/Regional atlas: Natural Earth/)).toContainText(
+      visit === "0" ? "KGMU → KAHN" : "KGMU → KCAE → KAHN → KGMU",
+    );
+    if (visit !== "0")
+      await expect(page.getByLabel(/Meals or sightseeing/).first()).toHaveValue(
+        visit,
+      );
+    expect(
+      await page.evaluate(() => document.body.scrollWidth <= innerWidth),
+    ).toBeTruthy();
+  }
+  expect(errors).toEqual([]);
+});

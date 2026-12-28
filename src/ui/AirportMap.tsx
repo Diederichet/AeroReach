@@ -156,13 +156,18 @@ function Controls({ departure }: { departure: Airport }) {
   const map = useMap();
   return (
     <div className="map-controls">
-      <button aria-label="Zoom in" onClick={() => map.zoomIn()}>
+      <button title="Zoom in" aria-label="Zoom in" onClick={() => map.zoomIn()}>
         <Plus />
       </button>
-      <button aria-label="Zoom out" onClick={() => map.zoomOut()}>
+      <button
+        title="Zoom out"
+        aria-label="Zoom out"
+        onClick={() => map.zoomOut()}
+      >
         <Minus />
       </button>
       <button
+        title="Reset view to departure"
         aria-label="Center on departure"
         onClick={() => map.setView([departure.lat, departure.lon], 8)}
       >
@@ -238,6 +243,10 @@ export function AirportMap({
         </MapContainer>
         <button
           className="layer-toggle"
+          title={street ? "Switch to offline atlas" : "Switch to street map"}
+          aria-label={
+            street ? "Switch to offline atlas" : "Switch to street map"
+          }
           onClick={() => {
             setStreet(!street);
             setFailed(false);

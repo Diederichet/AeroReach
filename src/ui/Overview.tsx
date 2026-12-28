@@ -11,12 +11,8 @@ import {
   SlidersHorizontal,
   Compass,
 } from "lucide-react";
-import {
-  aircraft,
-  primaryCode,
-  type Airport,
-  type Snapshot,
-} from "../domain/models";
+import { primaryCode, type Airport, type Snapshot } from "../domain/models";
+import { profiles } from "../domain/profiles";
 import { AirportMap } from "./AirportMap";
 import { AirportIdentity, feet, fmt } from "./ui";
 export function Overview({
@@ -50,8 +46,8 @@ export function Overview({
     {
       icon: Plane,
       title: "Aircraft profiles",
-      value: String(aircraft.length).padStart(2, "0"),
-      detail: "Simulation models",
+      value: fmt(profiles.length),
+      detail: "Trip simulator",
       tone: "sand",
     },
     {
@@ -70,9 +66,7 @@ export function Overview({
             <span className="hero-line" /> AVIATION WORKSPACE
           </span>
           <h1>Flight overview</h1>
-          <p>
-            Explore your region, compare aircraft, and simulate your next trip.
-          </p>
+          <p>Estimate travel time, fuel and cost between real airports.</p>
         </div>
         <a
           className="hero-credit"
@@ -81,6 +75,12 @@ export function Overview({
           Cleveland, SC · Photo by Thomas Kirchel
         </a>
       </section>
+      <div className="intro">
+        <b>Start with a question</b>
+        <a href="#insights">Try five examples →</a>
+        <a href="#explorer">Explore time and fuel limits</a>
+        <a href="#trip">Build a trip</a>
+      </div>
       <div className="stats">
         {stats.map(({ icon: Icon, ...s }) => (
           <div className="stat" key={s.title}>

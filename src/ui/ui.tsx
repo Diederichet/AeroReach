@@ -75,7 +75,15 @@ export function AirportPicker({
   const filtered = useMemo(
     () =>
       q.trim()
-        ? searchAirports(airports, q)
+        ? searchAirports(airports, q).sort((a, b) => {
+            const exact = (v: Airport) =>
+              Number(
+                [v.ident, v.icao, v.local, v.iata].includes(
+                  q.trim().toUpperCase(),
+                ),
+              );
+            return exact(b) - exact(a);
+          })
         : [...airports].sort(
             (a, b) =>
               Number(featuredAirports.has(b.ident)) -
@@ -88,6 +96,14 @@ export function AirportPicker({
       <label className="search">
         <Search size={17} />
         <input
+          type="text"
+          enterKeyHint="go"
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && filtered[0]) {
+              e.preventDefault();
+              onPick(filtered[0]);
+            }
+          }}
           autoFocus
           aria-label="Search airports"
           placeholder="Search identifier, city, airport, or state"
@@ -96,7 +112,12 @@ export function AirportPicker({
         />
       </label>
       <p className="muted" role="status">
-        {fmt(filtered.length)} matches · showing {Math.min(30, filtered.length)}
+        {filtered.length
+          ? fmt(filtered.length) +
+            " matches · showing " +
+            Math.min(30, filtered.length) +
+            " · Enter selects first"
+          : "No matches. Try a code like KGMU or a city in the Southeast."}
       </p>
       <div className="results">
         {filtered.slice(0, 30).map((a) => (

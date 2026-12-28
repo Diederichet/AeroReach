@@ -223,7 +223,20 @@ export function DestinationExplorer({ data, transfer, baseline }: Props) {
           apply();
         }}
       >
+        {result && (
+          <button
+            type="button"
+            className="jump"
+            onClick={() => document.getElementById("summary")?.focus()}
+          >
+            Jump to results ↓
+          </button>
+        )}
         <h2>Travel assumptions</h2>
+        <p>
+          Change the inputs and apply to recalculate. Select a map dot or table
+          row to investigate a route.
+        </p>
         <div className="trip-actions">
           <button type="button" onClick={() => pick(true)}>
             Departure {draft.origin} · Change airport
@@ -272,9 +285,11 @@ export function DestinationExplorer({ data, transfer, baseline }: Props) {
                 <label key={key}>
                   {label}
                   <input
+                    inputMode="decimal"
                     type="number"
                     step="any"
                     min={key === "multiplier" ? 1 : 0}
+                    max={key === "direction" ? 360 : undefined}
                     required
                     value={Number.isFinite(draft[key]) ? draft[key] : ""}
                     onChange={(e) => patch({ [key]: e.target.valueAsNumber })}
@@ -285,6 +300,7 @@ export function DestinationExplorer({ data, transfer, baseline }: Props) {
           <label>
             Maximum fuel cost (USD, optional)
             <input
+              inputMode="decimal"
               type="number"
               min="0"
               step="any"
@@ -350,6 +366,18 @@ export function DestinationExplorer({ data, transfer, baseline }: Props) {
           />
         </Dialog>
       )}
+      {!activeValid && (
+        <button
+          className="button primary"
+          onClick={() => {
+            edit(defaults);
+            setScenario(defaults);
+            history.replaceState(null, "", location.pathname + "#explorer");
+          }}
+        >
+          Restore Greenville example
+        </button>
+      )}
       {failure && <p role="alert">{failure}</p>}
       {!result && activeValid && !failure && (
         <p role="status">Evaluating airport records…</p>
@@ -357,7 +385,9 @@ export function DestinationExplorer({ data, transfer, baseline }: Props) {
       {result && origin && profile && (
         <>
           <section className="panel content">
-            <h2>Within modeled limits from {s.origin}</h2>
+            <h2 id="summary" tabIndex={-1}>
+              Within modeled limits from {s.origin}
+            </h2>
             <p>
               {profile.manufacturer} {profile.model} ·{" "}
               {s.round ? "Round trip" : "One way"} · {s.minutes} min{" "}
@@ -369,7 +399,7 @@ export function DestinationExplorer({ data, transfer, baseline }: Props) {
             </p>
             <div className="profile-grid">
               {[
-                ["Airports", included.length],
+                ["Airports", included.length.toLocaleString("en-US")],
                 [
                   "Municipalities",
                   new Set(
@@ -395,13 +425,18 @@ export function DestinationExplorer({ data, transfer, baseline }: Props) {
                 </div>
               ))}
             </div>
-            <p>{states.map(regionName).join(", ")}</p>
+            <p>
+              {included.length
+                ? states.map(regionName).join(", ")
+                : "No airports meet every limit. Check excluded rows for reasons or increase the time or fuel budget."}
+            </p>
           </section>
           <section className="panel content">
             <h2>Destination map</h2>
             <p>
-              Teal dots fall within limits. Muted red dots are excluded. Dashed
-              contours approximate theoretical limits in each direction.
+              Select a dot to see its route or use the airport table below.
+              Larger teal dots meet the limits. Smaller red dots are excluded.
+              Dashed contours approximate theoretical limits in each direction.
             </p>
             <div className="trip-actions">
               {result.bands.map((b) => (
@@ -438,7 +473,10 @@ export function DestinationExplorer({ data, transfer, baseline }: Props) {
               suitability and flight safety are outside the model.
             </p>
             {selected && (
-              <div id="reach-selection" className="note">
+              <div id="reach-selection" className="note" aria-live="polite">
+                <button className="jump" onClick={() => select(null)}>
+                  Clear selection
+                </button>
                 <strong>
                   {selected.a.ident} · {selected.a.name}
                 </strong>
@@ -466,6 +504,10 @@ export function DestinationExplorer({ data, transfer, baseline }: Props) {
           </section>
           <section className="panel content">
             <h2>Airport results</h2>
+            <p>
+              Scroll across for fuel, cost and exclusion reasons. Select an
+              airport to show its route.
+            </p>
             <div className="inputs">
               <label>
                 Filter destinations
@@ -513,10 +555,27 @@ export function DestinationExplorer({ data, transfer, baseline }: Props) {
                 </select>
               </label>
             </div>
-            <p>
+            <p role="status">
               {rows.length} matching records · {result.rows.length} evaluated
             </p>
-            <div className="table-scroll">
+            {!rows.length && (
+              <button
+                className="button primary"
+                onClick={() => {
+                  search("");
+                  filter("all");
+                  paginate(0);
+                }}
+              >
+                No matches · Clear search and status
+              </button>
+            )}
+            <div
+              className="table-scroll"
+              tabIndex={0}
+              role="region"
+              aria-label="Airport estimates, scroll for all columns"
+            >
               <table>
                 <thead>
                   <tr>

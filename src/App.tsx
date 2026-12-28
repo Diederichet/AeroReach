@@ -30,8 +30,10 @@ import {
   Scenarios,
 } from "./ui/Scenarios";
 import { DestinationExplorer } from "./ui/DestinationExplorer";
+import { Insights } from "./ui/Insights";
 const pages = [
   { id: "overview", label: "Overview", icon: Grid2X2 },
+  { id: "insights", label: "Insights", icon: Activity },
   { id: "trip", label: "Trip simulator", icon: Route },
   { id: "explorer", label: "Destination explorer", icon: Compass },
   { id: "comparison", label: "Aircraft comparison", icon: ChartNoAxesColumn },
@@ -172,9 +174,9 @@ function Workspace({ data }: { data: Snapshot }) {
         </a>
         <nav aria-label="Main navigation">
           <div className="nav-group">WORKSPACE</div>
-          {navLinks(0, 4)}
+          {navLinks(0, 5)}
           <div className="nav-group">REFERENCE</div>
-          {navLinks(4, 6)}
+          {navLinks(5, 7)}
         </nav>
         <div className="side-bottom">
           <Database size={17} />
@@ -213,6 +215,19 @@ function Workspace({ data }: { data: Snapshot }) {
               inspect={inspect}
               change={chooseOrigin}
               search={() => setModal({ kind: "inspect" })}
+            />
+          ) : page.id === "insights" ? (
+            <Insights
+              airports={data.airports}
+              load={(t, p) => {
+                origin(data.airports.find((a) => a.ident === t.departure)!);
+                setTrip(t);
+                setProfile(p);
+                setDestination(
+                  data.airports.find((a) => a.ident === t.stops[0]!.ident)!,
+                );
+                window.location.hash = "trip";
+              }}
             />
           ) : page.id === "trip" ? (
             <TripSimulator
@@ -331,8 +346,16 @@ export default function App() {
         <h1>AeroReach</h1>
         {error ? (
           <>
-            <p role="alert">The airport snapshot could not be loaded.</p>
-            <button onClick={() => retry(attempt + 1)}>Retry</button>
+            <p role="alert">
+              Airport data could not load. Check your connection, then try
+              again.
+            </p>
+            <button
+              className="button primary"
+              onClick={() => retry(attempt + 1)}
+            >
+              Retry
+            </button>
           </>
         ) : (
           <p role="status">Loading regional airport data…</p>

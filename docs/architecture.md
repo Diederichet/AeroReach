@@ -33,3 +33,7 @@ Street tiles come directly from the standard OSM endpoint with visible attributi
 ## Scale and release
 
 The present linear search and viewport filtering are appropriate for a regional snapshot. Retain the repository interface if measurement later justifies country/region partitioning or a spatial index. Archive matching source revisions before refreshing the release. The frontend and tests consume generated JSON rather than requiring live data. CI tests the compiled site under a non-root base URL before Pages publication.
+
+## Reproducible studies
+
+Opening Insights launches a dedicated [worker](../src/simulation/studies.worker.ts). The [study definitions](../src/simulation/studies.ts) call the same candidate selector and eligibility function as Destination Explorer. Wind gains and losses compare eligibility for each airport individually. Trip examples clone the input itinerary before editing. Loading a reach example encodes the versioned settings in the query string before the hash. Only the settings are shared, so counts can change when the snapshot or profiles change.

@@ -21,7 +21,12 @@ export default function CostChart({
           margin={{ left: 12, right: 24 }}
         >
           <CartesianGrid horizontal={false} stroke="#e2e7e3" />
-          <XAxis type="number" unit="$" />
+          <XAxis
+            type="number"
+            tickFormatter={(v) => "$" + v}
+            tick={{ fontSize: 12 }}
+            minTickGap={16}
+          />
           <YAxis
             type="category"
             dataKey="name"

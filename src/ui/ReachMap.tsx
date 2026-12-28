@@ -1,4 +1,4 @@
-import { memo, useEffect } from "react";
+import { memo, useEffect, useState } from "react";
 import L from "leaflet";
 import {
   MapContainer,
@@ -21,9 +21,12 @@ const Dots = memo(function Dots({
   onPick: (row: Row) => void;
 }) {
   const map = useMap();
+  // Keep one renderer for the map lifetime. Strict Mode replays marker effects.
+  const [canvas] = useState(() =>
+    L.canvas({ padding: 0.25, pane: "markerPane" }),
+  );
   useEffect(() => {
     const group = L.layerGroup().addTo(map);
-    const canvas = L.canvas({ padding: 0.25, pane: "markerPane" }).addTo(map);
     for (const r of rows) {
       L.circleMarker([r.a.lat, r.a.lon], {
         renderer: canvas,
@@ -32,14 +35,19 @@ const Dots = memo(function Dots({
         fillColor: r.reasons.length ? "#78575a" : "#007562",
         fillOpacity: 0.85,
       })
+        .bindTooltip(() => {
+          const label = document.createElement("span");
+          label.textContent =
+            r.a.ident + " · " + (r.reasons.join(", ") || "Within limits");
+          return label;
+        })
         .on("click", () => onPick(r))
         .addTo(group);
     }
     return () => {
       group.remove();
-      canvas.remove();
     };
-  }, [map, rows, onPick]);
+  }, [map, rows, onPick, canvas]);
   return null;
 });
 function Center({ origin, selected }: { origin: Airport; selected?: Airport }) {

@@ -58,7 +58,12 @@ function Table({
   rows: (string | number)[][];
 }) {
   return (
-    <div className="table-scroll">
+    <div
+      className="table-scroll"
+      tabIndex={0}
+      role="region"
+      aria-label={headers.join(", ")}
+    >
       <table>
         <thead>
           <tr>

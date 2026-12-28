@@ -32,6 +32,7 @@ function Numeric({
     <label>
       {label}
       <input
+        inputMode="decimal"
         type="number"
         step="any"
         min="0"
@@ -162,6 +163,12 @@ export function TripSimulator({
         description="Explore how wind, stop activities and fuel purchases change an educational trip estimate. Not for operational flight planning or navigation."
       />
       <section className="panel content">
+        <button
+          className="jump"
+          onClick={() => document.getElementById("trip-output")?.focus()}
+        >
+          Jump to results ↓
+        </button>
         <h2>Aircraft and scenario</h2>
         <p>{profile.verification}</p>
         <div className="inputs">
@@ -449,6 +456,12 @@ export function TripSimulator({
         </button>
         <p role="status">{message || library.message}</p>
       </section>
+      <div
+        id="trip-output"
+        tabIndex={-1}
+        aria-label="Trip results"
+        role="region"
+      />
       {error && (
         <p className="note" role="alert">
           {error}
