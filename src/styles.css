@@ -1498,3 +1498,18 @@ dialog::backdrop {
   cursor: grabbing;
   background: #d9ece0;
 }
+.discovery-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+}
+.discovery-cards article {
+  border-top: 3px solid #24746b;
+}
+.discovery-cards article button {
+  text-align: left;
+  max-width: 100%;
+}
+.trip-work summary meter {
+  vertical-align: middle;
+}

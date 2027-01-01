@@ -11,10 +11,12 @@ export const staticRepository: AirportRepository = {
     if (!response.ok) throw new Error("Airport snapshot unavailable");
     const data: Snapshot = await response.json();
     if (
-      data.meta?.schemaVersion !== 2 ||
+      ![2, 3].includes(data.meta?.schemaVersion) ||
       !Array.isArray(data.airports) ||
       !data.airports.length ||
-      data.meta.count !== data.airports.length
+      data.meta.count !== data.airports.length ||
+      (data.meta.schemaVersion === 3 &&
+        data.airports.some((a) => !Array.isArray(a.runways)))
     )
       throw new Error("Unsupported airport snapshot");
     return data;

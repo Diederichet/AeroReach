@@ -32,6 +32,8 @@ Street tiles come directly from the standard OSM endpoint with visible attributi
 
 ## Scale and release
 
+The [Destination Intelligence assessment](destination-intelligence.md) measures schema-2 and schema-3 regional snapshots and the separately staged US candidate through the production worker and canvas map. Detail rows remain inline in the regional snapshot; no nationwide shard, new service or unmeasured index is shipped.
+
 The present linear search and viewport filtering are appropriate for a regional snapshot. Retain the repository interface if measurement later justifies country/region partitioning or a spatial index. Archive matching source revisions before refreshing the release. The frontend and tests consume generated JSON rather than requiring live data. CI tests the compiled site under a non-root base URL before Pages publication.
 
 ## Reproducible studies

@@ -18,6 +18,11 @@ test("loads the regional map and reads an airport record without street tiles", 
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("OurAirports ID")).toBeVisible();
   await expect(dialog.getByText("Pickens County Airport")).toBeVisible();
+  await expect(dialog.getByRole("cell", { name: "05 / 23" })).toBeVisible();
+  await dialog.getByText("Access, services and fees", { exact: true }).click();
+  await expect(
+    dialog.locator("dt").filter({ hasText: "Operating hours" }).locator("+ dd"),
+  ).toHaveText("Unknown");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   expect(
@@ -418,4 +423,92 @@ test("edits a turnaround, prices a rental and round-trips a saved scenario", asy
   await expect(
     page.getByRole("heading", { name: "Travel costs", exact: true }),
   ).not.toBeVisible();
+});
+test("requires one reported runway for a combined destination filter", async ({
+  page,
+}) => {
+  await page.goto("./#explorer");
+  await page.getByLabel("Minimum reported runway length (ft)").fill("4000");
+  await page
+    .getByRole("combobox", { name: "Reported runway surface", exact: true })
+    .selectOption("GRS");
+  await page.getByRole("button", { name: "Apply scenario" }).click();
+  await page.getByLabel("Filter destinations").fill("KSMS");
+  const row = page.getByRole("row").filter({ hasText: "KSMS" });
+  await expect(row).toContainText("Within limits");
+  await page.getByLabel("Require length and surface").check();
+  await page.getByRole("button", { name: "Apply scenario" }).click();
+  await expect(row).toContainText("No single reported non-closed runway");
+  await page.reload();
+  await expect(page.getByLabel("Require length and surface")).toBeChecked();
+});
+test("shares filtered records across views and saves a manually tagged alternative", async ({
+  page,
+}) => {
+  await page.goto("./#explorer");
+  await page.getByLabel("New collection name").fill("Weekend list");
+  await page.getByRole("button", { name: "Create collection" }).click();
+  await page.getByLabel("Filter destinations").fill("KAVL");
+  await expect(page.getByText(/^1 matching records/)).toBeVisible();
+  const mode = page.getByRole("combobox", {
+    name: "Presentation",
+    exact: true,
+  });
+  await mode.selectOption("Discovery cards");
+  const card = page.getByRole("article").filter({ hasText: "KAVL" });
+  await expect(card).toContainText("1 within limits / 1 shown");
+  await card.getByRole("button").click();
+  await page.getByRole("button", { name: "Bookmark in Weekend list" }).click();
+  await mode.selectOption("Geographic map");
+  await expect(page.locator(".leaflet-container")).toBeVisible();
+  await expect(page.locator("#reach-selection")).toContainText("KAVL");
+  await mode.selectOption("Airport table");
+  await expect(page.getByRole("row").filter({ hasText: "KAVL" })).toHaveCount(
+    1,
+  );
+  await page.reload();
+  await page.getByLabel("Bookmarked airports only").check();
+  await expect(page.getByText(/^1 matching records/)).toBeVisible();
+  await page
+    .getByRole("combobox", { name: "Active collection" })
+    .selectOption({ label: "Weekend list" });
+  const saved = page.locator("details").filter({
+    has: page
+      .getByText("KAVL · Asheville Regional Airport", { exact: true })
+      .locator("xpath=self::summary"),
+  });
+  await saved.locator("summary").click();
+  await saved.getByLabel("Bookmark tags").fill("lunch, friends");
+  await saved.getByLabel("Bookmark notes").fill("Ask about a ride");
+  await saved.getByRole("button", { name: "Save bookmark details" }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export collection JSON" }).click();
+  const exported = JSON.parse(
+    readFileSync((await (await download).path())!, "utf8"),
+  );
+  expect(exported.collections[0].entries[0].tags).toEqual(["lunch", "friends"]);
+  await saved.getByRole("button", { name: "Append to open itinerary" }).click();
+  await expect(
+    page.getByRole("button", { name: /Destination KAVL/ }),
+  ).toHaveCount(2);
+});
+test("compares departures on an identical filtered universe", async ({
+  page,
+}) => {
+  await page.goto("./#explorer");
+  await page.getByLabel("Filter destinations").fill("KAVL");
+  await page.getByText("Compare departure airports", { exact: true }).click();
+  await expect(page.getByText(/Common denominator: 1 evaluated/)).toBeVisible();
+  const summary = page.getByRole("region", { name: "Origin comparison" });
+  await expect(summary.getByRole("row")).toHaveCount(5);
+  await expect(summary).toContainText("KGYH");
+  await page.getByRole("button", { name: "Remove origin KAND" }).click();
+  await expect(summary.getByRole("row")).toHaveCount(4);
+  await page.getByRole("button", { name: "Add comparison origin" }).click();
+  await page.getByLabel("Search airports").fill("KAVL");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /KAVL.*Asheville/ })
+    .click();
+  await expect(page.getByText(/Common denominator: 0 evaluated/)).toBeVisible();
 });

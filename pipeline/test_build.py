@@ -34,7 +34,7 @@ class RunwayTests(unittest.TestCase):
             second = "2,OTHER,,,,,Other facility,12,35,,,XX-B,XX,heliport\n"
             (root / "airports.csv").write_text(header + first + second)
             (root / "airport-comments.csv").write_text('"id", "airportRef"\n20,1\n21,1\n22,9\n')
-            (root / "runways.csv").write_text("id,airport_ref,airport_ident,length_ft,surface,lighted,closed\n8,1,OLD-CODE,2500,GRS,0,0\n9,2,TEST,9000,ASPH,1,0\n")
+            (root / "runways.csv").write_text("id,airport_ref,airport_ident,length_ft,surface,lighted,closed,le_ident,he_ident,width_ft\n8,1,OLD-CODE,2500,GRS,0,0,04,22,\n9,2,TEST,9000,ASPH,1,0,,,100\n")
             snapshot = transform(root, ["XX-A"], "2026-01-02")
             row, = snapshot["airports"]
             self.assertEqual(row["commentCount"], 2)
@@ -43,6 +43,10 @@ class RunwayTests(unittest.TestCase):
             self.assertEqual(row["longestFt"], 2500)
             self.assertIsNone(row["elevationFt"])
             self.assertIsNone(row["icao"])
+            self.assertEqual(row["runways"][0]["leIdent"],"04")
+            self.assertIsNone(row["runways"][0]["widthFt"])
+            replay = transform(root, ["XX-A"], "2026-01-02")
+            self.assertEqual(json.dumps(snapshot,ensure_ascii=False).encode(),json.dumps(replay,ensure_ascii=False).encode())
             self.assertEqual(snapshot["meta"]["byRegion"], {"XX-A": 1})
             self.assertEqual(snapshot["meta"]["inputs"][0]["sha256"], transform(root, [], "2026-01-02")["meta"]["inputs"][0]["sha256"])
             (root / "airports.csv").write_text(header + first + first)
@@ -52,6 +56,6 @@ class RunwayTests(unittest.TestCase):
     def test_bundled_snapshot_has_provenance(self):
         snapshot = json.loads((ROOT / "public/data/airports.json").read_text(encoding="utf-8"))
         self.assertEqual(len(snapshot["meta"]["inputs"]), 3)
-        self.assertEqual(snapshot["meta"]["schemaVersion"], 2)
+        self.assertEqual(snapshot["meta"]["schemaVersion"], 3)
         self.assertEqual(sum(row["commentCount"] for row in snapshot["airports"]), snapshot["meta"]["matchedCommentRows"])
         self.assertEqual(sum(snapshot["meta"]["byType"].values()), len(snapshot["airports"]))

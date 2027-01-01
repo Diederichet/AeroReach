@@ -1,4 +1,39 @@
+export interface Runway {
+  id: number;
+  leIdent: string | null;
+  heIdent: string | null;
+  lengthFt: number | null;
+  widthFt: number | null;
+  surface: string | null;
+  lighted: boolean | null;
+  closed: boolean | null;
+}
+export const metadataLabels = {
+  publicUse: "Public-use status",
+  fuelTypes: "Fuel types",
+  fbo: "FBO information",
+  website: "Official airport website",
+  transport: "Ground transportation",
+  hours: "Operating hours",
+  landingFees: "Landing fees",
+  parkingFees: "Parking fees",
+};
+export type AirportMetadata = Partial<
+  Record<
+    keyof typeof metadataLabels,
+    {
+      value: string;
+      sourceName: string;
+      sourceUrl: string;
+      license: string;
+      retrieved: string;
+      asOf?: string;
+    }
+  >
+>;
 export interface Airport {
+  runways?: Runway[];
+  metadata?: AirportMetadata;
   id: number;
   ident: string;
   icao: string | null;

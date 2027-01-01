@@ -1,6 +1,7 @@
 import { type Airport } from "../domain/models";
 import { type Profile } from "../domain/profiles";
-import { newTrip, type Field } from "../domain/trip";
+import { newTrip, defaultEconomics, type Field } from "../domain/trip";
+import { expenses } from "./expenses";
 import { distanceNm } from "../geo/distance";
 import { simulate, belowReserve } from "./trip";
 
@@ -25,9 +26,19 @@ export const defaults = {
   round: false,
   dwell: 30,
 };
-export type Scenario = typeof defaults;
+export type Scenario = typeof defaults & {
+  sameRunway?: boolean;
+  hourlyUsd?: number;
+  minMargin?: number;
+  maxBurn?: number;
+  maxNm?: number;
+};
 export function validSettings(s: Scenario) {
   return (
+    [s.hourlyUsd, s.minMargin, s.maxBurn, s.maxNm].every(
+      (n) => n === undefined || (Number.isFinite(n) && n >= 0),
+    ) &&
+    (s.sameRunway === undefined || typeof s.sameRunway === "boolean") &&
     Object.entries(defaults).every(([key, v]) => {
       const value = s[key as keyof Scenario];
       if (key === "maxCost")
@@ -51,6 +62,12 @@ export function explorerTrip(
   start = "2000-01-01T12:00",
 ) {
   const t = newTrip(s.origin, to, start);
+  if (s.hourlyUsd)
+    t.economics = {
+      ...defaultEconomics,
+      mode: "Operating costs",
+      hourlyUsd: s.hourlyUsd,
+    };
   Object.assign(t, {
     startingGal: s.fuel,
     reserveGal: s.reserve,
@@ -99,13 +116,14 @@ function estimate(
   to: string,
   fields: ReadonlyMap<string, Field>,
 ): Estimate {
-  const r = simulate(explorerTrip(s, to), p, fields);
+  const trip = explorerTrip(s, to);
+  const r = simulate(trip, p, fields);
   return {
     air: r.airMin,
     total: r.elapsedMin,
     engine: r.engineMin,
     burned: r.burnedGal,
-    cost: r.burnCost,
+    cost: s.hourlyUsd ? expenses(trip, r).totalUsd : r.burnCost,
     remaining: r.remainingGal,
     modeled: r.legs.reduce((d, l) => d + l.modeledNm, 0),
   };
@@ -127,12 +145,36 @@ export function evaluate(
     reasons.push(
       a.surfaces.length ? "Runway surface" : "Runway surface unknown",
     );
+  if (
+    s.sameRunway &&
+    s.minFt > 0 &&
+    s.surface &&
+    !reasons.length &&
+    !a.runways?.some(
+      (r) =>
+        r.closed === false &&
+        r.lengthFt !== null &&
+        r.lengthFt >= s.minFt &&
+        r.surface === s.surface,
+    )
+  )
+    reasons.push(
+      a.runways
+        ? "No single reported non-closed runway matches both filters"
+        : "Individual runway records unavailable",
+    );
   try {
     const m = estimate(s, p, a.ident, fields);
     row.metrics = m;
+    if (s.maxNm !== undefined && m.modeled > s.maxNm + 1e-9)
+      reasons.push("Modeled distance limit");
+    if (s.maxBurn !== undefined && m.burned > s.maxBurn + 1e-9)
+      reasons.push("Fuel consumption limit");
     if (belowReserve(m.remaining, s.reserve)) reasons.push("Fuel reserve");
+    else if (s.minMargin && belowReserve(m.remaining, s.reserve + s.minMargin))
+      reasons.push("Reserve margin");
     if (s.maxCost !== null && m.cost > s.maxCost + 1e-9)
-      reasons.push("Fuel cost");
+      reasons.push(s.hourlyUsd ? "Trip cost" : "Fuel cost");
     if (duration(m, s) > s.minutes + 1e-8) reasons.push("Time budget");
   } catch (e) {
     reasons.push(e instanceof Error ? e.message : "Unavailable estimate");
@@ -164,6 +206,8 @@ export function matchesScope(row: Row, scope: string) {
     if (reason === "Time budget") return scope === "time";
     if (
       reason === "Fuel reserve" ||
+      reason === "Reserve margin" ||
+      reason === "Fuel consumption limit" ||
       reason.includes("insufficient simulated fuel")
     )
       return scope === "fuel";
@@ -175,12 +219,19 @@ export function orderRows(rows: Row[], order: string) {
   return [...rows].sort((l, r) => {
     let diff = 0;
     if (order === "name") diff = l.a.name.localeCompare(r.a.name);
+    else if (order === "region" || order === "municipality" || order === "type")
+      diff = (l.a[order] ?? "\uffff").localeCompare(r.a[order] ?? "\uffff");
+    else if (order === "margin")
+      diff =
+        (r.metrics?.remaining ?? -Infinity) -
+        (l.metrics?.remaining ?? -Infinity);
     else if (order === "popularity") diff = r.a.commentCount - l.a.commentCount;
     else if (order === "furthest") diff = r.nm - l.nm;
     else if (order === "nearest") diff = l.nm - r.nm;
     else if (
       order === "cost" ||
       order === "air" ||
+      order === "engine" ||
       order === "total" ||
       order === "burned" ||
       order === "remaining"
@@ -234,7 +285,9 @@ export function contour(
         const m = estimate(s, p, dest.ident, fields);
         if (
           duration(m, s) <= minutes &&
-          !belowReserve(m.remaining, s.reserve) &&
+          (s.maxBurn === undefined || m.burned <= s.maxBurn + 1e-9) &&
+          (s.maxNm === undefined || m.modeled <= s.maxNm + 1e-9) &&
+          !belowReserve(m.remaining, s.reserve + (s.minMargin ?? 0)) &&
           (s.maxCost === null || m.cost <= s.maxCost)
         ) {
           lo = mid;

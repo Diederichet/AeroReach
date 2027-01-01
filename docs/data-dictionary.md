@@ -1,4 +1,4 @@
-# Airport snapshot · schema 2
+# Airport snapshot · schema 3
 
 The root contains `meta` and an `airports` array sorted by OurAirports ident. Source metadata is shared by every record rather than repeated. Coordinates are decimal degrees; lengths and elevations are feet.
 
@@ -19,6 +19,10 @@ The root contains `meta` and an `airports` array sorted by OurAirports ident. So
 | lighted                | true if any qualifying runway reports 1; false if at least one qualifies and all report 0 | null if no qualifying runway, or incomplete reporting with no positive observation |
 
 No per-airport values for fuel availability, public access, operating hours or suitability are collected. These are explicitly listed as uncollected in release metadata and shown as unknown in airport details.
+
+Schema 3 additionally requires `runways`, sorted by numeric source runway ID. Rows include closed and closure-unknown records. Each record carries numeric `id`, nullable source end identifiers `leIdent`/`heIdent`, nullable integer `lengthFt`/`widthFt`, nullable `surface` text and nullable boolean `lighted`/`closed`. End identifiers are strings (preserve leading zeroes). An empty array means no matching records, not that no runway exists. A schema-2 snapshot can still be viewed; absence of individual detail means unavailable. Only `closed === false` participates in aggregate or same-runway filtering.
+
+Optional `metadata` keys are `publicUse`, `fuelTypes`, `fbo`, `website`, `transport`, `hours`, `landingFees` and `parkingFees`. Each reported entry has a textual `value`, `sourceName`, `sourceUrl`, `license`, ISO `retrieved` date and optionally an ISO `asOf` date. Fee values must identify currency and basis; hours must identify time basis. Retrieval is not a guarantee of freshness. Absence means unknown. No supplemental provider was integrated or service values populated in this release. Do not treat OurAirports classifications, comments, runway observations or unverified links as evidence of services. Metadata does not populate scenario fees.
 
 | Metadata                                            | Meaning                                                                                     |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------- |

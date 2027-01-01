@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { profiles, type Profile } from "../domain/profiles";
-import { regionName, searchAirports, type Snapshot } from "../domain/models";
+import { regionName, type Snapshot } from "../domain/models";
 import {
   defaults,
   validSettings,
@@ -15,15 +15,36 @@ import {
 import type { Analysis } from "../simulation/reach.worker";
 import { readLibrary } from "../storage/trips";
 import { AirportPicker, Dialog } from "./ui";
-import { PageTitle, Explorer as CruiseExplorer } from "./Scenarios";
+import {
+  PageTitle,
+  Explorer as CruiseExplorer,
+  AirportDetails,
+} from "./Scenarios";
 import { ReachMap, bandColor } from "./ReachMap";
 import { destinationOrders } from "../domain/destinations";
+import {
+  bandOf,
+  bandLabel,
+  filterAirports,
+  groups,
+  parseBands,
+  standardBands,
+} from "../simulation/discovery";
+import { DiscoveryCards, GeographyCharts } from "./DiscoveryViews";
+import { RegionalComparison } from "./RegionalComparison";
+import {
+  readCollections,
+  editCollections,
+  type Collection,
+} from "../storage/collections";
+import { CollectionEditor, type Mutate } from "./DestinationCollections";
 type Props = {
+  append: (a: Snapshot["airports"][number]) => void;
   data: Snapshot;
   transfer: (trip: ReturnType<typeof explorerTrip>, p: Profile) => void;
   baseline: React.ComponentProps<typeof CruiseExplorer>;
 };
-function initial(data: Snapshot) {
+function initial(data: Snapshot): Scenario {
   const fallback = {
     ...defaults,
     origin:
@@ -60,7 +81,12 @@ const orderNames = {
   ...destinationOrders,
   air: "Airborne time",
   total: "Elapsed time",
-  cost: "Fuel cost",
+  engine: "Engine-running time",
+  cost: "Modeled trip cost",
+  region: "State / region",
+  municipality: "Reported municipality",
+  type: "Source airport type",
+  margin: "Reserve margin: highest first",
   burned: "Fuel consumed",
   remaining: "Remaining fuel",
 };
@@ -87,7 +113,12 @@ function histogram(values: number[], step: number, unit: string) {
     </ul>
   );
 }
-export function DestinationExplorer({ data, transfer, baseline }: Props) {
+export function DestinationExplorer({
+  data,
+  transfer,
+  baseline,
+  append,
+}: Props) {
   const [s, setScenario] = useState(() => initial(data)),
     [draft, edit] = useState(s);
   const [catalog] = useState(() => {
@@ -109,6 +140,56 @@ export function DestinationExplorer({ data, transfer, baseline }: Props) {
   const [result, setResult] = useState<Analysis | null>(null),
     [failure, fail] = useState("");
   const activeWorker = useRef<Worker | null>(null);
+  const [mode, setMode] = useState("Map and table"),
+    [region, setRegion] = useState(""),
+    [municipality, setMunicipality] = useState(""),
+    [savedOnly, setSavedOnly] = useState(false),
+    [edges, setEdges] = useState(standardBands),
+    [edgeText, setEdgeText] = useState(standardBands.join(", ")),
+    [edgeError, setEdgeError] = useState(""),
+    [band, setBand] = useState(-1);
+  const [library, setLibrary] = useState(() => {
+      try {
+        return { all: readCollections().collections, message: "" };
+      } catch {
+        return {
+          all: [] as Collection[],
+          message:
+            "Local collections unavailable. Existing data has not been changed.",
+        };
+      }
+    }),
+    [activeId, setActive] = useState("bookmarks");
+  const active = library.all.find((c) => c.id === activeId) ?? library.all[0];
+  const mutate: Mutate = (fn) => {
+    try {
+      setLibrary({
+        all: editCollections(fn).collections,
+        message: "Changes saved in this browser.",
+      });
+      return true;
+    } catch (e) {
+      setLibrary((l) => ({
+        ...l,
+        message: e instanceof Error ? e.message : "Local save failed.",
+      }));
+      return false;
+    }
+  };
+  const saved = useMemo(
+    () =>
+      new Set(library.all.flatMap((c) => c.entries.map((b) => b.airportId))),
+    [library.all],
+  );
+  const filters = useMemo(
+    () => ({
+      query,
+      region,
+      municipality,
+      saved: savedOnly ? [...saved] : null,
+    }),
+    [query, region, municipality, savedOnly, saved],
+  );
   const [comparison, setComparison] = useState<{
     id: string;
     count: number | null;
@@ -170,27 +251,32 @@ export function DestinationExplorer({ data, transfer, baseline }: Props) {
     () => [...new Set(data.airports.flatMap((a) => a.surfaces))].sort(),
     [data],
   );
-  const included = useMemo(
-    () => result?.rows.filter((r) => !r.reasons.length) ?? [],
-    [result],
-  );
-  const rows = useMemo(() => {
+  const cohort = useMemo(() => {
     const all = result?.rows ?? [];
-    const matches = query.trim()
-      ? new Set(
-          searchAirports(
-            all.map((r) => r.a),
-            query,
-          ).map((a) => a.id),
-        )
-      : null;
-    return orderRows(
-      all.filter(
-        (r) => (!matches || matches.has(r.a.id)) && matchesScope(r, scope),
-      ),
-      order,
+    const matches = new Set(
+      filterAirports(
+        all.map((r) => r.a),
+        filters,
+      ).map((a) => a.id),
     );
-  }, [result, query, scope, order]);
+    return all.filter((r) => matches.has(r.a.id));
+  }, [result, filters]);
+  const rows = useMemo(
+    () =>
+      orderRows(
+        cohort.filter(
+          (r) =>
+            matchesScope(r, scope) &&
+            (band < 0 ||
+              (r.metrics && bandOf(duration(r.metrics, s), edges) === band)),
+        ),
+        order,
+      ),
+    [cohort, scope, band, edges, s, order],
+  );
+  const included = useMemo(() => rows.filter((r) => !r.reasons.length), [rows]);
+  const chosen =
+    selected && rows.some((r) => r.a.id === selected.a.id) ? selected : null;
   const states = [...new Set(included.map((r) => r.a.region))].sort();
   const maxPage = Math.max(0, Math.ceil(rows.length / 20) - 1),
     current = Math.min(page, maxPage);
@@ -298,7 +384,7 @@ export function DestinationExplorer({ data, transfer, baseline }: Props) {
               );
             })}
           <label>
-            Maximum fuel cost (USD, optional)
+            Maximum trip cost (USD, optional)
             <input
               inputMode="decimal"
               type="number"
@@ -311,6 +397,30 @@ export function DestinationExplorer({ data, transfer, baseline }: Props) {
                     e.target.value === "" ? null : e.target.valueAsNumber,
                 })
               }
+            />
+          </label>
+          <label>
+            Non-fuel operating rate (USD/engine h)
+            <input
+              type="number"
+              min="0"
+              step="any"
+              value={
+                Number.isNaN(draft.hourlyUsd) ? "" : (draft.hourlyUsd ?? 0)
+              }
+              onChange={(e) => patch({ hourlyUsd: e.target.valueAsNumber })}
+            />
+          </label>
+          <label>
+            Minimum fuel above reserve (US gal)
+            <input
+              type="number"
+              min="0"
+              step="any"
+              value={
+                Number.isNaN(draft.minMargin) ? "" : (draft.minMargin ?? 0)
+              }
+              onChange={(e) => patch({ minMargin: e.target.valueAsNumber })}
             />
           </label>
           <label>
@@ -328,6 +438,27 @@ export function DestinationExplorer({ data, transfer, baseline }: Props) {
               )}
             </select>
           </label>
+          {(["maxBurn", "maxNm"] as const).map((key) => (
+            <label key={key}>
+              {key === "maxBurn"
+                ? "Maximum fuel consumed (US gal, optional)"
+                : "Maximum modeled distance (NM, optional)"}
+              <input
+                type="number"
+                min="0"
+                step="any"
+                value={draft[key] ?? ""}
+                onChange={(e) =>
+                  patch({
+                    [key]:
+                      e.target.value === ""
+                        ? undefined
+                        : e.target.valueAsNumber,
+                  })
+                }
+              />
+            </label>
+          ))}
           <label>
             Reported runway surface
             <select
@@ -339,6 +470,14 @@ export function DestinationExplorer({ data, transfer, baseline }: Props) {
                 <option key={v}>{v}</option>
               ))}
             </select>
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={draft.sameRunway ?? false}
+              onChange={(e) => patch({ sameRunway: e.target.checked })}
+            />{" "}
+            Require length and surface on the same reported non-closed runway
           </label>
         </div>
         {!valid && (
@@ -402,21 +541,19 @@ export function DestinationExplorer({ data, transfer, baseline }: Props) {
                 ["Airports", included.length.toLocaleString("en-US")],
                 [
                   "Municipalities",
-                  new Set(
-                    included
-                      .filter((r) => r.a.municipality)
-                      .map((r) => r.a.region + "|" + r.a.municipality),
-                  ).size,
+                  groups(included.filter((r) => r.a.municipality)).length,
                 ],
                 ["States", states.length],
                 [
                   "Longest modeled itinerary",
-                  f(
-                    included.reduce(
-                      (v, r) => Math.max(v, r.metrics!.modeled),
-                      0,
-                    ),
-                  ) + " NM",
+                  included.length
+                    ? f(
+                        included.reduce(
+                          (v, r) => Math.max(v, r.metrics!.modeled),
+                          0,
+                        ),
+                      ) + " NM"
+                    : "—",
                 ],
               ].map(([k, v]) => (
                 <div key={k} className="panel content">
@@ -428,87 +565,98 @@ export function DestinationExplorer({ data, transfer, baseline }: Props) {
             <p>
               {included.length
                 ? states.map(regionName).join(", ")
-                : "No airports meet every limit. Check excluded rows for reasons or increase the time or fuel budget."}
+                : "No qualifying airports in this view. Check the display filters and the exclusion reasons; areas outside the snapshot were not evaluated."}
             </p>
           </section>
           <section className="panel content">
-            <h2>Destination map</h2>
-            <p>
-              Select a dot to see its route or use the airport table below.
-              Larger teal dots meet the limits. Smaller red dots are excluded.
-              Dashed contours approximate theoretical limits in each direction.
-            </p>
-            <div className="trip-actions">
-              {result.bands.map((b) => (
-                <label key={b.minutes}>
-                  <input
-                    type="checkbox"
-                    checked={enabled.includes(b.minutes)}
-                    onChange={(e) =>
-                      toggle(
-                        e.target.checked
-                          ? [...enabled, b.minutes]
-                          : enabled.filter((n) => n !== b.minutes),
-                      )
-                    }
-                  />{" "}
-                  <span style={{ color: bandColor(b.minutes) }}>
-                    {b.minutes} min contour
-                  </span>
-                </label>
-              ))}
-            </div>
-            <ReachMap
-              origin={origin}
-              rows={result.rows}
-              bands={bands}
-              selected={selected?.a}
-              onPick={select}
-            />
-            <p>
-              Snapshot coverage ·{" "}
-              {Object.keys(data.meta.byRegion).map(regionName).join(", ")}.
-              Airports beyond these regions are unevaluated. Direct simulation
-              segments show modeled trips. Terrain, airspace clearance, airport
-              suitability and flight safety are outside the model.
-            </p>
-            {selected && (
-              <div id="reach-selection" className="note" aria-live="polite">
-                <button className="jump" onClick={() => select(null)}>
-                  Clear selection
-                </button>
-                <strong>
-                  {selected.a.ident} · {selected.a.name}
-                </strong>
-                <p>
-                  {selected.a.municipality} · {f(selected.nm)} NM ·{" "}
-                  {f(selected.metrics?.total)} min elapsed ·{" "}
-                  {selected.reasons.join(" · ") || "Within limits"}
-                </p>
-                <button
-                  onClick={() =>
-                    transfer(
-                      explorerTrip(
-                        s,
-                        selected.a.ident,
-                        new Date().toISOString().slice(0, 16),
-                      ),
-                      profile,
-                    )
-                  }
-                >
-                  Open selected trip in Trip Simulator
-                </button>
-              </div>
-            )}
-          </section>
-          <section className="panel content">
-            <h2>Airport results</h2>
-            <p>
-              Scroll across for fuel, cost and exclusion reasons. Select an
-              airport to show its route.
-            </p>
+            <h2>Explore destinations</h2>{" "}
             <div className="inputs">
+              <label>
+                Presentation
+                <select value={mode} onChange={(e) => setMode(e.target.value)}>
+                  {[
+                    "Map and table",
+                    "Airport table",
+                    "Geographic map",
+                    "Discovery cards",
+                  ].map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Filter state / region
+                <select
+                  value={region}
+                  onChange={(e) => {
+                    setRegion(e.target.value);
+                    setMunicipality("");
+                    paginate(0);
+                  }}
+                >
+                  <option value="">All snapshot regions</option>
+                  {Object.keys(data.meta.byRegion)
+                    .sort()
+                    .map((id) => (
+                      <option key={id} value={id}>
+                        {regionName(id)}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <label>
+                Reported municipality
+                <input
+                  value={municipality}
+                  list="reach-places"
+                  onChange={(e) => {
+                    setMunicipality(e.target.value);
+                    paginate(0);
+                  }}
+                />
+              </label>
+              <datalist id="reach-places">
+                {[
+                  ...new Set(
+                    data.airports
+                      .filter((a) => !region || a.region === region)
+                      .map((a) => a.municipality)
+                      .filter(Boolean),
+                  ),
+                ]
+                  .sort()
+                  .map((x) => (
+                    <option key={x} value={x!} />
+                  ))}
+              </datalist>
+              <label>
+                View time band
+                <select
+                  value={band}
+                  onChange={(e) => {
+                    setBand(Number(e.target.value));
+                    paginate(0);
+                  }}
+                >
+                  <option value={-1}>All durations</option>
+                  {edges.concat(Infinity).map((_, i) => (
+                    <option value={i} key={i}>
+                      {bandLabel(i, edges)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={savedOnly}
+                  onChange={(e) => {
+                    setSavedOnly(e.target.checked);
+                    paginate(0);
+                  }}
+                />{" "}
+                Bookmarked airports only
+              </label>
               <label>
                 Filter destinations
                 <input
@@ -558,89 +706,280 @@ export function DestinationExplorer({ data, transfer, baseline }: Props) {
             <p role="status">
               {rows.length} matching records · {result.rows.length} evaluated
             </p>
+            <details>
+              <summary>What was excluded?</summary>
+              <p>
+                Snapshot {data.meta.retrieved}: {data.airports.length} records.
+                The departure is excluded;{" "}
+                {data.airports.length - 1 - result.rows.length} records are
+                outside the applied airport type ({s.type}). Of{" "}
+                {result.rows.length} evaluated,{" "}
+                {result.rows.length - cohort.length} do not match the selected
+                region, municipality, text or bookmark filters. The status and
+                time-band selections hide another {cohort.length - rows.length}.
+                An incomplete estimate cannot be assigned a time band. Use All
+                evaluated and All durations to inspect each modeled exclusion.
+              </p>
+            </details>
             {!rows.length && (
               <button
                 className="button primary"
                 onClick={() => {
                   search("");
                   filter("all");
+                  setRegion("");
+                  setMunicipality("");
+                  setBand(-1);
+                  setSavedOnly(false);
                   paginate(0);
                 }}
               >
-                No matches · Clear search and status
+                No matches · Clear view filters
               </button>
             )}
-            <div
-              className="table-scroll"
-              tabIndex={0}
-              role="region"
-              aria-label="Airport estimates, scroll for all columns"
-            >
-              <table>
-                <thead>
-                  <tr>
-                    {[
-                      "Airport",
-                      "Municipality",
-                      "Direct NM",
-                      "Air min",
-                      "Elapsed min",
-                      "Burn US gal",
-                      "Cost USD",
-                      "Remaining US gal",
-                      "Result",
-                    ].map((h) => (
-                      <th key={h}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.slice(current * 20, current * 20 + 20).map((r) => (
-                    <tr key={r.a.id}>
-                      <td>
-                        <button
-                          onClick={() => {
-                            select(r);
-                            requestAnimationFrame(() =>
-                              document
-                                .getElementById("reach-selection")
-                                ?.scrollIntoView({ block: "center" }),
-                            );
-                          }}
-                        >
-                          {r.a.ident} · {r.a.name}
-                        </button>
-                      </td>
-                      <td>{r.a.municipality ?? "Unknown"}</td>
-                      <td>{f(r.nm)}</td>
-                      {[
-                        r.metrics?.air,
-                        r.metrics?.total,
-                        r.metrics?.burned,
-                        r.metrics?.cost,
-                        r.metrics?.remaining,
-                      ].map((v, i) => (
-                        <td key={i}>{f(v)}</td>
-                      ))}
-                      <td>{r.reasons.join(" · ") || "Within limits"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="pager">
-              <button disabled={!current} onClick={() => paginate(current - 1)}>
-                Previous
-              </button>{" "}
-              {current + 1} / {maxPage + 1}{" "}
+            <details>
+              <summary>Edit time bands</summary>
+              <label>
+                Upper boundaries (minutes, ascending)
+                <input
+                  value={edgeText}
+                  onChange={(e) => setEdgeText(e.target.value)}
+                />
+              </label>
               <button
-                disabled={current === maxPage}
-                onClick={() => paginate(current + 1)}
+                onClick={() => {
+                  try {
+                    setEdges(parseBands(edgeText));
+                    setBand(-1);
+                    setEdgeError("");
+                  } catch (e) {
+                    setEdgeError((e as Error).message);
+                  }
+                }}
               >
-                Next
+                Apply bands
+              </button>
+              {edgeError && <p role="alert">{edgeError}</p>}
+            </details>
+            <p>
+              Snapshot coverage only: airports outside the inventory are
+              unevaluated. View filters narrow the displayed records; excluded
+              simulations retain their reasons.
+            </p>
+          </section>
+          {(mode === "Geographic map" || mode === "Map and table") && (
+            <>
+              {" "}
+              <section className="panel content">
+                <h2>Destination map</h2>
+                <p>
+                  Select a dot to see its route or use the airport table below.
+                  Larger teal dots meet the limits. Smaller red dots are
+                  excluded. Dashed contours approximate theoretical limits in
+                  each direction.
+                </p>
+                <div className="trip-actions">
+                  {result.bands.map((b) => (
+                    <label key={b.minutes}>
+                      <input
+                        type="checkbox"
+                        checked={enabled.includes(b.minutes)}
+                        onChange={(e) =>
+                          toggle(
+                            e.target.checked
+                              ? [...enabled, b.minutes]
+                              : enabled.filter((n) => n !== b.minutes),
+                          )
+                        }
+                      />{" "}
+                      <span style={{ color: bandColor(b.minutes) }}>
+                        {b.minutes} min contour
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                <ReachMap
+                  origin={origin}
+                  rows={rows}
+                  bands={bands}
+                  selected={chosen?.a}
+                  onPick={select}
+                />
+                <p>
+                  Snapshot coverage ·{" "}
+                  {Object.keys(data.meta.byRegion).map(regionName).join(", ")}.
+                  Airports beyond these regions are unevaluated. Direct
+                  simulation segments show modeled trips. Terrain, airspace
+                  clearance, airport suitability and flight safety are outside
+                  the model.
+                </p>
+              </section>
+            </>
+          )}
+          {chosen && (
+            <div id="reach-selection" className="note" aria-live="polite">
+              <button className="jump" onClick={() => select(null)}>
+                Clear selection
+              </button>
+              <strong>
+                {chosen.a.ident} · {chosen.a.name}
+              </strong>
+              <details>
+                <summary>Airport and runway details</summary>
+                <AirportDetails a={chosen.a} data={data} />
+              </details>
+              <p>
+                {chosen.a.municipality} · {f(chosen.nm)} NM ·{" "}
+                {f(chosen.metrics?.total)} min elapsed ·{" "}
+                {chosen.reasons.join(" · ") || "Within limits"}
+              </p>
+              <button
+                disabled={
+                  !active ||
+                  active.entries.some((b) => b.airportId === chosen.a.id)
+                }
+                onClick={() =>
+                  mutate((list) => {
+                    const c = list.find((c) => c.id === active?.id);
+                    if (!c) throw Error("Create a collection first.");
+                    if (!c.entries.some((b) => b.airportId === chosen.a.id))
+                      c.entries.push({
+                        airportId: chosen.a.id,
+                        ident: chosen.a.ident,
+                        notes: "",
+                        tags: [],
+                      });
+                  })
+                }
+              >
+                {active?.entries.some((b) => b.airportId === chosen.a.id)
+                  ? "Bookmarked in "
+                  : "Bookmark in "}
+                {active?.name ?? "collection"}
+              </button>
+              <button onClick={() => append(chosen.a)}>
+                Append selected airport to open itinerary
+              </button>
+              <button
+                onClick={() =>
+                  transfer(
+                    explorerTrip(
+                      s,
+                      chosen.a.ident,
+                      new Date().toISOString().slice(0, 16),
+                    ),
+                    profile,
+                  )
+                }
+              >
+                Open selected trip in Trip Simulator
               </button>
             </div>
-          </section>
+          )}
+
+          {mode === "Discovery cards" && (
+            <DiscoveryCards
+              rows={rows}
+              s={s}
+              select={(r) => {
+                select(r);
+                requestAnimationFrame(() =>
+                  document
+                    .getElementById("reach-selection")
+                    ?.scrollIntoView({ block: "center" }),
+                );
+              }}
+              saved={saved}
+            />
+          )}
+          {(mode === "Airport table" || mode === "Map and table") && (
+            <>
+              <section className="panel content">
+                <h2>Airport results</h2>
+                <p>
+                  Scroll across for fuel, cost and exclusion reasons. Select an
+                  airport to show its route.
+                </p>
+                <div
+                  className="table-scroll"
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Airport estimates, scroll for all columns"
+                >
+                  <table>
+                    <thead>
+                      <tr>
+                        {[
+                          "Airport",
+                          "Municipality",
+                          "Direct NM",
+                          "Air min",
+                          "Elapsed min",
+                          "Burn US gal",
+                          "Cost USD",
+                          "Remaining US gal",
+                          "Reserve margin US gal",
+                          "Result",
+                        ].map((h) => (
+                          <th key={h}>{h}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.slice(current * 20, current * 20 + 20).map((r) => (
+                        <tr key={r.a.id}>
+                          <td>
+                            <button
+                              onClick={() => {
+                                select(r);
+                                requestAnimationFrame(() =>
+                                  document
+                                    .getElementById("reach-selection")
+                                    ?.scrollIntoView({ block: "center" }),
+                                );
+                              }}
+                            >
+                              {r.a.ident} · {r.a.name}
+                            </button>
+                          </td>
+                          <td>{r.a.municipality ?? "Unknown"}</td>
+                          <td>{f(r.nm)}</td>
+                          {[
+                            r.metrics?.air,
+                            r.metrics?.total,
+                            r.metrics?.burned,
+                            r.metrics?.cost,
+                            r.metrics?.remaining,
+                            r.metrics
+                              ? r.metrics.remaining - s.reserve
+                              : undefined,
+                          ].map((v, i) => (
+                            <td key={i}>{f(v)}</td>
+                          ))}
+                          <td>{r.reasons.join(" · ") || "Within limits"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="pager">
+                  <button
+                    disabled={!current}
+                    onClick={() => paginate(current - 1)}
+                  >
+                    Previous
+                  </button>{" "}
+                  {current + 1} / {maxPage + 1}{" "}
+                  <button
+                    disabled={current === maxPage}
+                    onClick={() => paginate(current + 1)}
+                  >
+                    Next
+                  </button>
+                </div>
+              </section>
+            </>
+          )}
           <section className="panel content">
             <h2>Reachability analytics</h2>
             <div className="profile-grid">
@@ -653,7 +992,7 @@ export function DestinationExplorer({ data, transfer, baseline }: Props) {
                 )}
               </div>
               <div>
-                <h3>Fuel cost within limits</h3>
+                <h3>Trip cost within limits</h3>
                 {histogram(
                   included.map((r) => r.metrics!.cost),
                   50,
@@ -663,21 +1002,30 @@ export function DestinationExplorer({ data, transfer, baseline }: Props) {
               <div>
                 <h3>Time-budget sensitivity</h3>
                 <ul>
-                  {[...new Set([60, 120, 180, s.minutes])]
+                  {[...new Set([...edges, s.minutes])]
                     .sort((a, b) => a - b)
                     .map((n) => (
                       <li key={n}>
                         {n} min ·{" "}
-                        {result.rows.filter((r) => withinTime(r, s, n)).length}{" "}
+                        {cohort.filter((r) => withinTime(r, s, n)).length}{" "}
+                        <meter
+                          aria-label={"Qualifying airports at " + n + " min"}
+                          value={
+                            cohort.filter((r) => withinTime(r, s, n)).length
+                          }
+                          max={Math.max(1, cohort.length)}
+                        />
                         airports
                       </li>
                     ))}
                 </ul>
               </div>
             </div>
+            <GeographyCharts rows={included} s={s} edges={edges} />
             <p>
-              Wind sensitivity · {included.length} airports at {s.wind} kt
-              versus {result.windCount} at {result.windKt} kt, from{" "}
+              Wind sensitivity (full scenario, before view filters) ·{" "}
+              {result.rows.filter((r) => !r.reasons.length).length} airports at{" "}
+              {s.wind} kt versus {result.windCount} at {result.windKt} kt, from{" "}
               {s.direction}° true.
             </p>
             <label>
@@ -704,7 +1052,7 @@ export function DestinationExplorer({ data, transfer, baseline }: Props) {
                     ? "Fuel assumptions exceed comparison aircraft capacity."
                     : comparison.count +
                       " airports within the same limits, compared with " +
-                      included.length +
+                      result.rows.filter((r) => !r.reasons.length).length +
                       " for " +
                       profile.model +
                       "."}
@@ -717,6 +1065,33 @@ export function DestinationExplorer({ data, transfer, baseline }: Props) {
           </section>
         </>
       )}
+      {result && profile && (
+        <RegionalComparison
+          data={data}
+          s={s}
+          profile={profile}
+          filters={filters}
+          edges={edges}
+        />
+      )}
+      <CollectionEditor
+        all={library.all}
+        active={active}
+        choose={setActive}
+        mutate={mutate}
+        airports={data.airports}
+        append={append}
+        open={(a) => {
+          if (profile && activeValid)
+            transfer(
+              explorerTrip(s, a.ident, new Date().toISOString().slice(0, 16)),
+              profile,
+            );
+          else
+            fail("Apply a valid aircraft and origin before starting a trip.");
+        }}
+      />
+      <p role="status">{library.message}</p>
       <details
         className="panel content"
         onToggle={(e) => showOld(e.currentTarget.open)}

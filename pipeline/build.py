@@ -5,12 +5,16 @@ import json
 import math
 import os
 import tempfile
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.request import urlopen
 
 import pandas as pd
+if __package__:
+    from .compare import validate
+else:
+    from compare import validate
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "https://ourairports.com/data/"
@@ -46,7 +50,18 @@ def runway_summary(rows):
     }
 
 
-def transform(directory, regions, retrieved):
+def runway_record(row):
+    lengths = [number(getattr(row, k, ""), integer=True) for k in ("length_ft", "width_ft")]
+    if any(n is not None and n < 0 for n in lengths):
+        raise ValueError(f"Negative runway dimension: {row.id}")
+    flag = {"0": False, "1": True, "": None}
+    return {"id": int(row.id), "leIdent": getattr(row, "le_ident", "") or None,
+            "heIdent": getattr(row, "he_ident", "") or None, "lengthFt": lengths[0],
+            "widthFt": lengths[1], "surface": row.surface.strip() or None,
+            "lighted": flag[row.lighted], "closed": flag[row.closed]}
+
+
+def transform(directory, regions, retrieved, country=None, schema=3):
     airports = pd.read_csv(directory / "airports.csv", dtype=str, keep_default_na=False)
     runways = pd.read_csv(directory / "runways.csv", dtype=str, keep_default_na=False)
     comments = pd.read_csv(directory / "airport-comments.csv", dtype=str, keep_default_na=False,
@@ -58,13 +73,22 @@ def transform(directory, regions, retrieved):
     validate_ids(airports, "id")
     validate_ids(airports, "ident")
     validate_ids(runways, "id")
+    for frame, key in ((airports,"id"),(runways,"id"),(runways,"airport_ref")):
+        if not frame[key].str.fullmatch(r"[1-9][0-9]*").all():
+            raise ValueError(f"Noncanonical numeric {key}")
+    if schema == 3 and not {"le_ident","he_ident","width_ft"}.issubset(runways.columns):
+        raise ValueError("Runway detail columns missing; a blank observation is not a missing column")
     selected = airports[airports.iso_region.isin(regions)] if regions else airports
+    if country:
+        selected = selected[selected.iso_country == country]
     if selected.empty:
         raise ValueError("No airports in configured scope")
     relevant = runways[runways.airport_ref.isin(selected.id)]
     if not relevant.closed.isin(["0", "1", ""]).all() or not relevant.lighted.isin(["0", "1", ""]).all():
         raise ValueError("Unexpected runway flag")
-    grouped = {key: list(group.itertuples()) for key, group in relevant.groupby("airport_ref")}
+    grouped = defaultdict(list)
+    for runway in relevant.itertuples():
+        grouped[runway.airport_ref].append(runway)
     records = []
     for row in selected.sort_values("ident").itertuples():
         lat, lon = number(row.latitude_deg), number(row.longitude_deg)
@@ -79,8 +103,11 @@ def transform(directory, regions, retrieved):
             "municipality": row.municipality or None, "region": row.iso_region, "country": row.iso_country,
             "type": row.type, "commentCount": comment_counts[row.id], **runway_summary(grouped.get(row.id, [])),
         })
+        if schema == 3:
+            records[-1]["runways"] = sorted((runway_record(r) for r in grouped.get(row.id, [])), key=lambda r: r["id"])
     return {"meta": {
-        "schemaVersion": 2, "source": "OurAirports", "retrieved": retrieved,
+        "schemaVersion": schema, "source": "OurAirports", "retrieved": retrieved,
+        **({"country": country} if country else {}),
         "inputs": [{"url": BASE + name, "sha256": hashlib.sha256((directory / name).read_bytes()).hexdigest()}
                    for name in SOURCES],
         "regions": sorted(regions), "count": len(records),
@@ -101,11 +128,17 @@ def main():
     source.add_argument("--input-dir", type=Path, help="Read archived airport, runway and comment CSVs instead of downloading")
     source.add_argument("--replay", action="store_true", help="Download and verify the pinned release inputs")
     parser.add_argument("--retrieved", type=date.fromisoformat, help="Actual UTC retrieval date of archived inputs")
-    parser.add_argument("--output", type=Path, default=ROOT / "public/data/airports.json")
+    parser.add_argument("--output", type=Path, default=ROOT / "data/raw/candidate.json")
     args = parser.parse_args()
     if bool(args.input_dir) != bool(args.retrieved):
         parser.error("--input-dir and --retrieved must be used together")
-    regions = json.loads(args.config.read_text())["regions"]
+    config = json.loads(args.config.read_text())
+    regions = config["regions"]
+    production = args.output.resolve() == (ROOT / "public/data/airports.json").resolve()
+    if production and not args.replay:
+        parser.error("Build a candidate outside public/data, compare it and review it before promotion.")
+    if config.get("country") is not None and (not isinstance(config["country"], str) or len(config["country"]) != 2):
+        parser.error("country must be a two-letter country code")
     if not isinstance(regions, list) or not all(isinstance(code, str) and code for code in regions):
         raise ValueError("regions must be a list of ISO region codes (empty = worldwide)")
     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -121,13 +154,17 @@ def main():
                     raise ValueError(f"Pinned input checksum mismatch: {name}")
                 (directory / name).write_bytes(payload)
         retrieved = date.fromisoformat(lock["retrieved"]) if lock else args.retrieved or datetime.now(timezone.utc).date()
-        snapshot = transform(directory, regions, retrieved.isoformat())
+        snapshot = transform(directory, regions, retrieved.isoformat(), config.get("country"),
+                             lock.get("schemaVersion", 2) if lock else 3)
+        validate(snapshot)
         # Stage next to the target to inherit its directory ACL on Windows.
         fd, candidate = tempfile.mkstemp(dir=args.output.parent, suffix=".json.tmp")
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as stream:
                 json.dump(snapshot, stream, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
             os.chmod(candidate, 0o644)
+            if production and hashlib.sha256(Path(candidate).read_bytes()).hexdigest() != lock.get("snapshotSha256"):
+                raise ValueError("Replay differs from reviewed release digest; production snapshot unchanged")
             os.replace(candidate, args.output)
         finally:
             Path(candidate).unlink(missing_ok=True)

@@ -1,4 +1,6 @@
 {
+  "schemaVersion": 3,
+  "snapshotSha256": "2a86e1ab0504f0d76ff02384687735a6c8a8bfd3028a9b019542f49519668182",
   "retrieved": "2026-12-27",
   "baseUrl": "https://raw.githubusercontent.com/davidmegginson/ourairports-data/2dcbf5ce719c477e73aaa4b1c6013bbd73fa0bc4/",
   "sha256": {

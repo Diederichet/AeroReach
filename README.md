@@ -1,4 +1,4 @@
-# AeroReach 1.0.0 · Trip Intelligence
+# AeroReach 1.1.0 · Destination Intelligence
 
 **How much of the Southeast can a traveler reach in three hours?** A circle drawn from cruise speed ignores the time spent on the ground, fuel needed to climb and the effect of wind on each route. AeroReach evaluates individual airports, explains exclusions and lets visitors audit a selected trip down to the minute and gallon.
 
@@ -30,6 +30,14 @@ Open **Insights** and load an example. Change one input, then compare the update
 </details>
 
 ## Explore the app
+
+**Discover destinations.** Open Destination explorer, apply a scenario and switch between the airport table, geographic map and discovery cards. Cards show alternative airports by reported municipality and state, not road access or a final travel destination. Adjust time bands in minutes, inspect rejected rows, or bookmark an airport in a named local collection. Notes and tags are manually assigned. Append a bookmark to the current itinerary or start a new trip with the applied scenario.
+
+**Compare departures.** The [four-origin case study](docs/destination-intelligence.md#four-departure-accessibility-study) holds aircraft, budget, fuel and cost assumptions fixed. All four departures share 1,266 qualifying airports out of a common universe of 2,788. The on-demand worker shows counts, percentages, median costs and times, cumulative budgets, and airport IDs unique to each origin.
+
+![Desktop discovery cards grouped by reported municipality](docs/discovery1440.png)
+
+<details><summary>Mobile discovery cards</summary><img src="docs/discovery390.png" width="310" alt="Filtered destination cards on a narrow screen"></details>
 
 - **Overview** searches by code, city, airport or state. Zoom to reveal smaller facilities, inspect runway reporting and choose a departure. The map falls back to a bundled atlas when street tiles fail.
 - **Destination explorer** evaluates time, reserve, cost and runway constraints. Apply a scenario to update its shareable URL. Sorting precedes pagination. Search and status filters narrow the table while the summary retains its full denominator. Select a dot or row to transfer that route to the simulator.
@@ -86,6 +94,8 @@ These are conditional estimates for a regional snapshot. Aircraft inputs include
 
 ## Local development
 
+**Destination Intelligence:** Airport details distinguish individual runway observations from airport aggregates. The explorer can require length and surface to match on one explicitly non-closed runway. The regional inventory remains the default. See the [candidate review workflow, benchmark results and US expansion procedure](docs/destination-intelligence.md) and [schema dictionary](docs/data-dictionary.md). Live downloads build staging candidates; they never promote a release on download success.
+
 Use Node.js 22.14+ and npm. From the repository root run the following commands. The bundled dataset requires no backend, key or Python runtime.
 
 ```sh
@@ -114,7 +124,7 @@ npm run test:e2e
 
 Vitest covers calculations and data contracts. Playwright starts the compiled preview under the project path and exercises desktop and mobile Chromium with external street tiles blocked.
 
-Trip Intelligence verification covers 58 TypeScript unit tests, 4 Python ingestion tests and 22 desktop/mobile Chromium cases, plus formatting, linting, strict type checking and the production build. The [audit baseline and hand reconciliation](docs/methodology.md#trip-intelligence-audit-and-study-baseline) document the original studies; the [expense model](docs/methodology.md#trip-expenses-cash-and-clocks) explains the difference between consumption and cash.
+Destination Intelligence verification covers 67 TypeScript unit tests, 8 Python pipeline tests and 28 desktop/mobile Chromium cases, plus formatting, linting, strict type checking and the production build. The [audit baseline and hand reconciliation](docs/methodology.md#trip-intelligence-audit-and-study-baseline) document the original studies; the [expense model](docs/methodology.md#trip-expenses-cash-and-clocks) explains the difference between consumption and cash.
 
 ## GitHub Pages deployment
 
@@ -127,4 +137,4 @@ Target URL: `https://ethandiederich.dev/aeroreach/`. This project deploys indepe
 
 ## Roadmap
 
-Next priorities are a source-difference report for dataset refreshes, side-by-side saved itineraries and regional sensitivity analysis with explicit denominators. See the [development roadmap](docs/roadmap.md).
+The source-difference reporting workflow is implemented. Next priorities include side-by-side saved itineraries and regional sensitivity analysis with explicit denominators. Nationwide coverage remains a benchmark candidate, not the default. See the [development roadmap](docs/roadmap.md).

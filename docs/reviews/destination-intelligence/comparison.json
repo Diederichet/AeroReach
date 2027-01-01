@@ -1,0 +1,372 @@
+{
+  "reportVersion": 1,
+  "baseline": {
+    "schemaVersion": 2,
+    "source": "OurAirports",
+    "retrieved": "2026-12-27",
+    "inputs": [
+      {
+        "url": "https://ourairports.com/data/airports.csv",
+        "sha256": "ed64faa610eb4897fc6f0a2cd4b825221d78147a727b8c71f0d3c784132e9024"
+      },
+      {
+        "url": "https://ourairports.com/data/runways.csv",
+        "sha256": "1c3d2d12f96784f2efd2b749d8134af9f2a4142c908f68bf28ccc9bb9a3e2e7f"
+      },
+      {
+        "url": "https://ourairports.com/data/airport-comments.csv",
+        "sha256": "b502632b4e5f3226ac25b4f03c64a7c1d2681aa2f772fb73bb43bd9883cf64c9"
+      }
+    ],
+    "regions": [
+      "US-AL",
+      "US-FL",
+      "US-GA",
+      "US-KY",
+      "US-MS",
+      "US-NC",
+      "US-SC",
+      "US-TN",
+      "US-VA",
+      "US-WV"
+    ],
+    "count": 5516,
+    "byRegion": {
+      "US-AL": 508,
+      "US-FL": 1388,
+      "US-GA": 694,
+      "US-KY": 341,
+      "US-MS": 454,
+      "US-NC": 637,
+      "US-SC": 278,
+      "US-TN": 465,
+      "US-VA": 593,
+      "US-WV": 158
+    },
+    "byType": {
+      "balloonport": 7,
+      "closed": 1011,
+      "heliport": 1583,
+      "large_airport": 27,
+      "medium_airport": 164,
+      "seaplane_base": 123,
+      "small_airport": 2601
+    },
+    "inputAirportRows": 86602,
+    "inputRunwayRows": 49959,
+    "inputCommentRows": 16483,
+    "matchedCommentRows": 540,
+    "matchedRunwayRows": 4939,
+    "missingElevation": 173,
+    "withoutReportedLength": 1285,
+    "notCollected": [
+      "fuelAvailability",
+      "publicAccess",
+      "operatingHours",
+      "suitability"
+    ]
+  },
+  "candidate": {
+    "schemaVersion": 3,
+    "source": "OurAirports",
+    "retrieved": "2026-12-27",
+    "inputs": [
+      {
+        "url": "https://ourairports.com/data/airports.csv",
+        "sha256": "ed64faa610eb4897fc6f0a2cd4b825221d78147a727b8c71f0d3c784132e9024"
+      },
+      {
+        "url": "https://ourairports.com/data/runways.csv",
+        "sha256": "1c3d2d12f96784f2efd2b749d8134af9f2a4142c908f68bf28ccc9bb9a3e2e7f"
+      },
+      {
+        "url": "https://ourairports.com/data/airport-comments.csv",
+        "sha256": "b502632b4e5f3226ac25b4f03c64a7c1d2681aa2f772fb73bb43bd9883cf64c9"
+      }
+    ],
+    "regions": [
+      "US-AL",
+      "US-FL",
+      "US-GA",
+      "US-KY",
+      "US-MS",
+      "US-NC",
+      "US-SC",
+      "US-TN",
+      "US-VA",
+      "US-WV"
+    ],
+    "count": 5516,
+    "byRegion": {
+      "US-AL": 508,
+      "US-FL": 1388,
+      "US-GA": 694,
+      "US-KY": 341,
+      "US-MS": 454,
+      "US-NC": 637,
+      "US-SC": 278,
+      "US-TN": 465,
+      "US-VA": 593,
+      "US-WV": 158
+    },
+    "byType": {
+      "balloonport": 7,
+      "closed": 1011,
+      "heliport": 1583,
+      "large_airport": 27,
+      "medium_airport": 164,
+      "seaplane_base": 123,
+      "small_airport": 2601
+    },
+    "inputAirportRows": 86602,
+    "inputRunwayRows": 49959,
+    "inputCommentRows": 16483,
+    "matchedCommentRows": 540,
+    "matchedRunwayRows": 4939,
+    "missingElevation": 173,
+    "withoutReportedLength": 1285,
+    "notCollected": [
+      "fuelAvailability",
+      "publicAccess",
+      "operatingHours",
+      "suitability"
+    ]
+  },
+  "addedIds": [],
+  "removedIds": [],
+  "changes": [],
+  "missingByRegion": {
+    "baseline": {
+      "US-AL": {
+        "icao": 480,
+        "iata": 479,
+        "local": 150,
+        "gps": 152,
+        "municipality": 0,
+        "elevationFt": 14,
+        "longestFt": 167,
+        "lighted": 167,
+        "surfaces": 167
+      },
+      "US-FL": {
+        "icao": 1313,
+        "iata": 1310,
+        "local": 407,
+        "gps": 445,
+        "municipality": 8,
+        "elevationFt": 116,
+        "longestFt": 356,
+        "lighted": 354,
+        "surfaces": 355
+      },
+      "US-GA": {
+        "icao": 653,
+        "iata": 654,
+        "local": 187,
+        "gps": 196,
+        "municipality": 12,
+        "elevationFt": 19,
+        "longestFt": 167,
+        "lighted": 167,
+        "surfaces": 168
+      },
+      "US-KY": {
+        "icao": 324,
+        "iata": 324,
+        "local": 70,
+        "gps": 72,
+        "municipality": 1,
+        "elevationFt": 1,
+        "longestFt": 56,
+        "lighted": 56,
+        "surfaces": 56
+      },
+      "US-MS": {
+        "icao": 427,
+        "iata": 425,
+        "local": 174,
+        "gps": 182,
+        "municipality": 0,
+        "elevationFt": 4,
+        "longestFt": 167,
+        "lighted": 167,
+        "surfaces": 167
+      },
+      "US-NC": {
+        "icao": 602,
+        "iata": 603,
+        "local": 102,
+        "gps": 121,
+        "municipality": 0,
+        "elevationFt": 4,
+        "longestFt": 110,
+        "lighted": 110,
+        "surfaces": 110
+      },
+      "US-SC": {
+        "icao": 247,
+        "iata": 246,
+        "local": 43,
+        "gps": 57,
+        "municipality": 0,
+        "elevationFt": 3,
+        "longestFt": 45,
+        "lighted": 45,
+        "surfaces": 46
+      },
+      "US-TN": {
+        "icao": 439,
+        "iata": 439,
+        "local": 95,
+        "gps": 96,
+        "municipality": 0,
+        "elevationFt": 5,
+        "longestFt": 79,
+        "lighted": 79,
+        "surfaces": 79
+      },
+      "US-VA": {
+        "icao": 556,
+        "iata": 559,
+        "local": 130,
+        "gps": 139,
+        "municipality": 0,
+        "elevationFt": 6,
+        "longestFt": 114,
+        "lighted": 114,
+        "surfaces": 114
+      },
+      "US-WV": {
+        "icao": 146,
+        "iata": 144,
+        "local": 19,
+        "gps": 23,
+        "municipality": 0,
+        "elevationFt": 1,
+        "longestFt": 24,
+        "lighted": 24,
+        "surfaces": 24
+      }
+    },
+    "candidate": {
+      "US-AL": {
+        "icao": 480,
+        "iata": 479,
+        "local": 150,
+        "gps": 152,
+        "municipality": 0,
+        "elevationFt": 14,
+        "longestFt": 167,
+        "lighted": 167,
+        "surfaces": 167
+      },
+      "US-FL": {
+        "icao": 1313,
+        "iata": 1310,
+        "local": 407,
+        "gps": 445,
+        "municipality": 8,
+        "elevationFt": 116,
+        "longestFt": 356,
+        "lighted": 354,
+        "surfaces": 355
+      },
+      "US-GA": {
+        "icao": 653,
+        "iata": 654,
+        "local": 187,
+        "gps": 196,
+        "municipality": 12,
+        "elevationFt": 19,
+        "longestFt": 167,
+        "lighted": 167,
+        "surfaces": 168
+      },
+      "US-KY": {
+        "icao": 324,
+        "iata": 324,
+        "local": 70,
+        "gps": 72,
+        "municipality": 1,
+        "elevationFt": 1,
+        "longestFt": 56,
+        "lighted": 56,
+        "surfaces": 56
+      },
+      "US-MS": {
+        "icao": 427,
+        "iata": 425,
+        "local": 174,
+        "gps": 182,
+        "municipality": 0,
+        "elevationFt": 4,
+        "longestFt": 167,
+        "lighted": 167,
+        "surfaces": 167
+      },
+      "US-NC": {
+        "icao": 602,
+        "iata": 603,
+        "local": 102,
+        "gps": 121,
+        "municipality": 0,
+        "elevationFt": 4,
+        "longestFt": 110,
+        "lighted": 110,
+        "surfaces": 110
+      },
+      "US-SC": {
+        "icao": 247,
+        "iata": 246,
+        "local": 43,
+        "gps": 57,
+        "municipality": 0,
+        "elevationFt": 3,
+        "longestFt": 45,
+        "lighted": 45,
+        "surfaces": 46
+      },
+      "US-TN": {
+        "icao": 439,
+        "iata": 439,
+        "local": 95,
+        "gps": 96,
+        "municipality": 0,
+        "elevationFt": 5,
+        "longestFt": 79,
+        "lighted": 79,
+        "surfaces": 79
+      },
+      "US-VA": {
+        "icao": 556,
+        "iata": 559,
+        "local": 130,
+        "gps": 139,
+        "municipality": 0,
+        "elevationFt": 6,
+        "longestFt": 114,
+        "lighted": 114,
+        "surfaces": 114
+      },
+      "US-WV": {
+        "icao": 146,
+        "iata": 144,
+        "local": 19,
+        "gps": 23,
+        "municipality": 0,
+        "elevationFt": 1,
+        "longestFt": 24,
+        "lighted": 24,
+        "surfaces": 24
+      }
+    }
+  },
+  "materialWarnings": [
+    "Schema changed; runway detail is not comparable across schemas"
+  ],
+  "decision": "Manual review required; no files promoted",
+  "snapshotSha256": [
+    "f41407a2dc762dae42cab459663566bd3bcda332ad6366e11bf37c519a0f24c8",
+    "2a86e1ab0504f0d76ff02384687735a6c8a8bfd3028a9b019542f49519668182"
+  ]
+}

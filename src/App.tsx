@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { version } from "../package.json";
 import {
   Activity,
@@ -30,7 +30,11 @@ import {
   Methodology,
   Scenarios,
 } from "./ui/Scenarios";
-import { DestinationExplorer } from "./ui/DestinationExplorer";
+const DestinationExplorer = lazy(() =>
+  import("./ui/DestinationExplorer").then((m) => ({
+    default: m.DestinationExplorer,
+  })),
+);
 import { Insights } from "./ui/Insights";
 const pages = [
   { id: "overview", label: "Overview", icon: Grid2X2 },
@@ -254,29 +258,41 @@ function Workspace({ data }: { data: Snapshot }) {
               chooseTarget={() => setModal({ kind: "destination" })}
             />
           ) : page.id === "explorer" ? (
-            <DestinationExplorer
-              data={data}
-              baseline={{
-                airports: data.airports,
-                origin: departure,
-                inspect,
-                chooseOrigin,
-              }}
-              transfer={(scenario, p) => {
-                const from = data.airports.find(
-                  (a) => a.ident === scenario.departure,
-                )!;
-                origin(from);
-                setTrip(scenario);
-                setProfile(p);
-                setDestination(
-                  data.airports.find(
-                    (a) => a.ident === scenario.stops[0]!.ident,
-                  )!,
-                );
-                window.location.hash = "trip";
-              }}
-            />
+            <Suspense
+              fallback={<p role="status">Loading destination explorer…</p>}
+            >
+              <DestinationExplorer
+                data={data}
+                append={(a) => {
+                  setTrip((t) => ({
+                    ...t,
+                    stops: [...t.stops, newStop(a.ident)],
+                    prices: { ...t.prices, [a.ident]: t.prices[a.ident] ?? 6 },
+                  }));
+                  window.location.hash = "trip";
+                }}
+                baseline={{
+                  airports: data.airports,
+                  origin: departure,
+                  inspect,
+                  chooseOrigin,
+                }}
+                transfer={(scenario, p) => {
+                  const from = data.airports.find(
+                    (a) => a.ident === scenario.departure,
+                  )!;
+                  origin(from);
+                  setTrip(scenario);
+                  setProfile(p);
+                  setDestination(
+                    data.airports.find(
+                      (a) => a.ident === scenario.stops[0]!.ident,
+                    )!,
+                  );
+                  window.location.hash = "trip";
+                }}
+              />
+            </Suspense>
           ) : page.id === "library" ? (
             <Library />
           ) : (

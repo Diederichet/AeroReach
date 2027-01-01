@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 — Destination Intelligence
+
+- Added synchronized discovery cards, map and table views, editable time bands, cost and reserve-margin filters and local tagged destination collections.
+- Added multi-origin worker comparisons, accessible geographic and time-band summaries, a four-origin case study and a reproducible worker benchmark. Existing saved itineraries and aircraft profiles retain their storage formats.
+
+- Preserved the southeastern inventory while adding source-level runway detail, optional same-runway filtering and an attributed metadata contract.
+- Added staged snapshot validation, ID-based JSON/Markdown comparison, checked release replay and a reproducible regional-versus-US assessment.
+
 ## 1.0.0 — Trip Intelligence
 
 - Added stop insertion, duplication, drag ordering and button alternatives. Each stop shows its modeled distance, airborne and dwell time, fuel burn and cost.

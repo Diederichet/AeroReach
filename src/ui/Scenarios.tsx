@@ -17,6 +17,7 @@ import {
 } from "../domain/models";
 import { distanceNm } from "../geo/distance";
 import { profiles } from "../domain/profiles";
+import { metadataLabels } from "../domain/models";
 import {
   destinationOrders,
   rankDestinations,
@@ -397,9 +398,9 @@ export function Methodology({ data }: { data: Snapshot }) {
           the simpler equations above.
         </p>
         <p>
-          Popularity ranks airports by the number of comments in the OurAirports
-          snapshot. A zero means no matching comments, not zero flights.
-          Distance breaks ties.
+          Discussion volume ranks airports by the number of comments in the
+          OurAirports snapshot. A zero means no matching comments, not zero
+          flights. Distance breaks ties.
         </p>
         <h2>Cartography</h2>
         <p>
@@ -448,9 +449,87 @@ export function AirportDetails({ a, data }: { a: Airport; data: Snapshot }) {
           ],
         ]}
       />
+      <h3>Individual runway records</h3>
+      {a.runways?.length ? (
+        <div
+          className="table-scroll"
+          tabIndex={0}
+          role="region"
+          aria-label="Individual runway records"
+        >
+          <table>
+            <thead>
+              <tr>
+                {[
+                  "Record ID",
+                  "Ends",
+                  "Length (ft)",
+                  "Width (ft)",
+                  "Surface",
+                  "Lighted",
+                  "Closed",
+                ].map((k) => (
+                  <th key={k}>{k}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {a.runways.map((r) => (
+                <tr key={r.id}>
+                  <td>{r.id}</td>
+                  <td>
+                    {r.leIdent ?? "Unknown"} / {r.heIdent ?? "Unknown"}
+                  </td>
+                  <td>{r.lengthFt ?? "Unknown"}</td>
+                  <td>{r.widthFt ?? "Unknown"}</td>
+                  <td>{r.surface ?? "Unknown"}</td>
+                  <td>
+                    {r.lighted === null ? "Unknown" : r.lighted ? "Yes" : "No"}
+                  </td>
+                  <td>
+                    {r.closed === null ? "Unknown" : r.closed ? "Yes" : "No"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p>
+          {a.runways
+            ? "No matching source records."
+            : "Individual records unavailable in this snapshot."}
+        </p>
+      )}
+      <details>
+        <summary>Access, services and fees</summary>
+        <dl>
+          {(Object.keys(metadataLabels) as (keyof typeof metadataLabels)[]).map(
+            (k) => {
+              const m = a.metadata?.[k];
+              return (
+                <div key={k}>
+                  <dt>{metadataLabels[k]}</dt>
+                  <dd>
+                    {m ? (
+                      <>
+                        {m.value} · {m.sourceName} ({m.sourceUrl}), {m.license};
+                        retrieved {m.retrieved}
+                        {m.asOf && "; as of " + m.asOf}
+                      </>
+                    ) : (
+                      "Unknown"
+                    )}
+                  </dd>
+                </div>
+              );
+            },
+          )}
+        </dl>
+      </details>
       <p className="note">
-        Fuel availability, public access, operating hours, and suitability:
-        unknown.
+        Reported dimensions and classifications do not establish runway
+        performance, access, service availability or suitability.
       </p>
       <small>
         {data.meta.source} · Retrieved {data.meta.retrieved} UTC

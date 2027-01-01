@@ -1,0 +1,113 @@
+{
+  "browser": "161.0.8219.4",
+  "runs": [
+    {
+      "path": "data/raw/release-v2.json",
+      "trial": 1,
+      "count": 5516,
+      "bytes": 1834842,
+      "gzipBytes": 290442,
+      "readyMs": 836.9000000059605,
+      "workerMs": 176.70000000298023,
+      "mapCommitMs": 271.6000000089407,
+      "searchMs": 5.015999999642372,
+      "heapBytes": 13824576
+    },
+    {
+      "path": "data/raw/release-v2.json",
+      "trial": 2,
+      "count": 5516,
+      "bytes": 1834842,
+      "gzipBytes": 290442,
+      "readyMs": 577.7000000029802,
+      "workerMs": 122,
+      "mapCommitMs": 143.1000000089407,
+      "searchMs": 2.5760000002384187,
+      "heapBytes": 14544760
+    },
+    {
+      "path": "data/raw/release-v2.json",
+      "trial": 3,
+      "count": 5516,
+      "bytes": 1834842,
+      "gzipBytes": 290442,
+      "readyMs": 752.1000000089407,
+      "workerMs": 261.5,
+      "mapCommitMs": 145.1000000089407,
+      "searchMs": 2.7480000001192093,
+      "heapBytes": 13822160
+    },
+    {
+      "path": "public/data/airports.json",
+      "trial": 1,
+      "count": 5516,
+      "bytes": 2499055,
+      "gzipBytes": 358650,
+      "readyMs": 892.5,
+      "workerMs": 254.30000001192093,
+      "mapCommitMs": 193.59999999403954,
+      "searchMs": 4.735999999642372,
+      "heapBytes": 14859132
+    },
+    {
+      "path": "public/data/airports.json",
+      "trial": 2,
+      "count": 5516,
+      "bytes": 2499055,
+      "gzipBytes": 358650,
+      "readyMs": 873.3000000119209,
+      "workerMs": 249.40000000596046,
+      "mapCommitMs": 247.90000000596046,
+      "searchMs": 5.311999999880791,
+      "heapBytes": 14859376
+    },
+    {
+      "path": "public/data/airports.json",
+      "trial": 3,
+      "count": 5516,
+      "bytes": 2499055,
+      "gzipBytes": 358650,
+      "readyMs": 642.1000000089407,
+      "workerMs": 135.09999999403954,
+      "mapCommitMs": 136.70000000298023,
+      "searchMs": 4.771999999880791,
+      "heapBytes": 14859296
+    },
+    {
+      "path": "data/raw/us.json",
+      "trial": 1,
+      "count": 32753,
+      "bytes": 14530640,
+      "gzipBytes": 2073882,
+      "readyMs": 2486.2999999970198,
+      "workerMs": 905,
+      "mapCommitMs": 433.29999999701977,
+      "searchMs": 21.52800000011921,
+      "heapBytes": 53849892
+    },
+    {
+      "path": "data/raw/us.json",
+      "trial": 2,
+      "count": 32753,
+      "bytes": 14530640,
+      "gzipBytes": 2073882,
+      "readyMs": 2413.2000000029802,
+      "workerMs": 865.8999999910593,
+      "mapCommitMs": 496.5,
+      "searchMs": 18.65199999988079,
+      "heapBytes": 53831592
+    },
+    {
+      "path": "data/raw/us.json",
+      "trial": 3,
+      "count": 32753,
+      "bytes": 14530640,
+      "gzipBytes": 2073882,
+      "readyMs": 2210.1000000089407,
+      "workerMs": 743,
+      "mapCommitMs": 267.90000000596046,
+      "searchMs": 22.43600000023842,
+      "heapBytes": 53166560
+    }
+  ]
+}

@@ -4,7 +4,7 @@ import { distanceNm } from "../geo/distance";
 export const destinationOrders = {
   nearest: "Nearest first",
   furthest: "Furthest first",
-  popularity: "Popularity: most discussed",
+  popularity: "Discussion volume: most comments",
   name: "Airport name: A–Z",
 } as const;
 export type DestinationOrder = keyof typeof destinationOrders;

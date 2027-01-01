@@ -1,0 +1,452 @@
+{
+  "browser": "161.0.8219.4",
+  "runs": [
+    {
+      "trial": 1,
+      "workerMs": 325.59999999403954,
+      "roundTripMs": 389.40000000596046,
+      "denominator": 2788,
+      "budgets": [30, 60, 90, 120, 180],
+      "shared": 1266,
+      "partial": 132,
+      "origins": [
+        {
+          "id": "KGMU",
+          "count": 1346,
+          "percent": 48.27833572453372,
+          "municipalities": 911,
+          "states": [
+            "US-AL",
+            "US-GA",
+            "US-KY",
+            "US-NC",
+            "US-SC",
+            "US-TN",
+            "US-VA",
+            "US-WV"
+          ],
+          "maximum": 243.51033953434455,
+          "time": 98.25665869419707,
+          "cost": 77.53099282477737,
+          "cumulative": [25, 154, 524, 970, 1346],
+          "unique": 9
+        },
+        {
+          "id": "KGYH",
+          "count": 1344,
+          "percent": 48.20659971305595,
+          "municipalities": 910,
+          "states": [
+            "US-AL",
+            "US-GA",
+            "US-KY",
+            "US-NC",
+            "US-SC",
+            "US-TN",
+            "US-VA",
+            "US-WV"
+          ],
+          "maximum": 243.54341999514244,
+          "time": 97.58412825372922,
+          "cost": 76.92571542835631,
+          "cumulative": [21, 160, 539, 968, 1344],
+          "unique": 0
+        },
+        {
+          "id": "KAND",
+          "count": 1354,
+          "percent": 48.56527977044476,
+          "municipalities": 907,
+          "states": [
+            "US-AL",
+            "US-FL",
+            "US-GA",
+            "US-KY",
+            "US-NC",
+            "US-SC",
+            "US-TN",
+            "US-VA",
+            "US-WV"
+          ],
+          "maximum": 243.46883108488603,
+          "time": 97.56888867008794,
+          "cost": 76.91199980307915,
+          "cumulative": [17, 162, 589, 954, 1354],
+          "unique": 18
+        },
+        {
+          "id": "KCEU",
+          "count": 1360,
+          "percent": 48.78048780487805,
+          "municipalities": 919,
+          "states": [
+            "US-AL",
+            "US-GA",
+            "US-KY",
+            "US-NC",
+            "US-SC",
+            "US-TN",
+            "US-VA",
+            "US-WV"
+          ],
+          "maximum": 243.49009386471477,
+          "time": 99.1342910646782,
+          "cost": 78.32086195821037,
+          "cumulative": [14, 151, 575, 986, 1360],
+          "unique": 17
+        }
+      ]
+    },
+    {
+      "trial": 1,
+      "workerMs": 109,
+      "roundTripMs": 159.5,
+      "denominator": 2790,
+      "budgets": [30, 60, 90, 120, 180],
+      "shared": 1335,
+      "partial": 0,
+      "origins": [
+        {
+          "id": "KGMU",
+          "count": 1348,
+          "percent": 48.31541218637993,
+          "municipalities": 913,
+          "states": [
+            "US-AL",
+            "US-GA",
+            "US-KY",
+            "US-NC",
+            "US-SC",
+            "US-TN",
+            "US-VA",
+            "US-WV"
+          ],
+          "maximum": 243.51033953434455,
+          "time": 98.17813443069046,
+          "cost": 77.46032098762142,
+          "cumulative": [25, 156, 526, 972, 1348],
+          "unique": 13
+        },
+        {
+          "id": "KGYH",
+          "count": 1346,
+          "percent": 48.24372759856631,
+          "municipalities": 912,
+          "states": [
+            "US-AL",
+            "US-GA",
+            "US-KY",
+            "US-NC",
+            "US-SC",
+            "US-TN",
+            "US-VA",
+            "US-WV"
+          ],
+          "maximum": 243.54341999514244,
+          "time": 97.50123109787307,
+          "cost": 76.85110798808577,
+          "cumulative": [22, 162, 541, 970, 1346],
+          "unique": 11
+        }
+      ]
+    },
+    {
+      "trial": 2,
+      "workerMs": 254.40000000596046,
+      "roundTripMs": 337.19999998807907,
+      "denominator": 2788,
+      "budgets": [30, 60, 90, 120, 180],
+      "shared": 1266,
+      "partial": 132,
+      "origins": [
+        {
+          "id": "KGMU",
+          "count": 1346,
+          "percent": 48.27833572453372,
+          "municipalities": 911,
+          "states": [
+            "US-AL",
+            "US-GA",
+            "US-KY",
+            "US-NC",
+            "US-SC",
+            "US-TN",
+            "US-VA",
+            "US-WV"
+          ],
+          "maximum": 243.51033953434455,
+          "time": 98.25665869419707,
+          "cost": 77.53099282477737,
+          "cumulative": [25, 154, 524, 970, 1346],
+          "unique": 9
+        },
+        {
+          "id": "KGYH",
+          "count": 1344,
+          "percent": 48.20659971305595,
+          "municipalities": 910,
+          "states": [
+            "US-AL",
+            "US-GA",
+            "US-KY",
+            "US-NC",
+            "US-SC",
+            "US-TN",
+            "US-VA",
+            "US-WV"
+          ],
+          "maximum": 243.54341999514244,
+          "time": 97.58412825372922,
+          "cost": 76.92571542835631,
+          "cumulative": [21, 160, 539, 968, 1344],
+          "unique": 0
+        },
+        {
+          "id": "KAND",
+          "count": 1354,
+          "percent": 48.56527977044476,
+          "municipalities": 907,
+          "states": [
+            "US-AL",
+            "US-FL",
+            "US-GA",
+            "US-KY",
+            "US-NC",
+            "US-SC",
+            "US-TN",
+            "US-VA",
+            "US-WV"
+          ],
+          "maximum": 243.46883108488603,
+          "time": 97.56888867008794,
+          "cost": 76.91199980307915,
+          "cumulative": [17, 162, 589, 954, 1354],
+          "unique": 18
+        },
+        {
+          "id": "KCEU",
+          "count": 1360,
+          "percent": 48.78048780487805,
+          "municipalities": 919,
+          "states": [
+            "US-AL",
+            "US-GA",
+            "US-KY",
+            "US-NC",
+            "US-SC",
+            "US-TN",
+            "US-VA",
+            "US-WV"
+          ],
+          "maximum": 243.49009386471477,
+          "time": 99.1342910646782,
+          "cost": 78.32086195821037,
+          "cumulative": [14, 151, 575, 986, 1360],
+          "unique": 17
+        }
+      ]
+    },
+    {
+      "trial": 2,
+      "workerMs": 109.7000000178814,
+      "roundTripMs": 157,
+      "denominator": 2790,
+      "budgets": [30, 60, 90, 120, 180],
+      "shared": 1335,
+      "partial": 0,
+      "origins": [
+        {
+          "id": "KGMU",
+          "count": 1348,
+          "percent": 48.31541218637993,
+          "municipalities": 913,
+          "states": [
+            "US-AL",
+            "US-GA",
+            "US-KY",
+            "US-NC",
+            "US-SC",
+            "US-TN",
+            "US-VA",
+            "US-WV"
+          ],
+          "maximum": 243.51033953434455,
+          "time": 98.17813443069046,
+          "cost": 77.46032098762142,
+          "cumulative": [25, 156, 526, 972, 1348],
+          "unique": 13
+        },
+        {
+          "id": "KGYH",
+          "count": 1346,
+          "percent": 48.24372759856631,
+          "municipalities": 912,
+          "states": [
+            "US-AL",
+            "US-GA",
+            "US-KY",
+            "US-NC",
+            "US-SC",
+            "US-TN",
+            "US-VA",
+            "US-WV"
+          ],
+          "maximum": 243.54341999514244,
+          "time": 97.50123109787307,
+          "cost": 76.85110798808577,
+          "cumulative": [22, 162, 541, 970, 1346],
+          "unique": 11
+        }
+      ]
+    },
+    {
+      "trial": 3,
+      "workerMs": 255.69999998807907,
+      "roundTripMs": 317.7000000178814,
+      "denominator": 2788,
+      "budgets": [30, 60, 90, 120, 180],
+      "shared": 1266,
+      "partial": 132,
+      "origins": [
+        {
+          "id": "KGMU",
+          "count": 1346,
+          "percent": 48.27833572453372,
+          "municipalities": 911,
+          "states": [
+            "US-AL",
+            "US-GA",
+            "US-KY",
+            "US-NC",
+            "US-SC",
+            "US-TN",
+            "US-VA",
+            "US-WV"
+          ],
+          "maximum": 243.51033953434455,
+          "time": 98.25665869419707,
+          "cost": 77.53099282477737,
+          "cumulative": [25, 154, 524, 970, 1346],
+          "unique": 9
+        },
+        {
+          "id": "KGYH",
+          "count": 1344,
+          "percent": 48.20659971305595,
+          "municipalities": 910,
+          "states": [
+            "US-AL",
+            "US-GA",
+            "US-KY",
+            "US-NC",
+            "US-SC",
+            "US-TN",
+            "US-VA",
+            "US-WV"
+          ],
+          "maximum": 243.54341999514244,
+          "time": 97.58412825372922,
+          "cost": 76.92571542835631,
+          "cumulative": [21, 160, 539, 968, 1344],
+          "unique": 0
+        },
+        {
+          "id": "KAND",
+          "count": 1354,
+          "percent": 48.56527977044476,
+          "municipalities": 907,
+          "states": [
+            "US-AL",
+            "US-FL",
+            "US-GA",
+            "US-KY",
+            "US-NC",
+            "US-SC",
+            "US-TN",
+            "US-VA",
+            "US-WV"
+          ],
+          "maximum": 243.46883108488603,
+          "time": 97.56888867008794,
+          "cost": 76.91199980307915,
+          "cumulative": [17, 162, 589, 954, 1354],
+          "unique": 18
+        },
+        {
+          "id": "KCEU",
+          "count": 1360,
+          "percent": 48.78048780487805,
+          "municipalities": 919,
+          "states": [
+            "US-AL",
+            "US-GA",
+            "US-KY",
+            "US-NC",
+            "US-SC",
+            "US-TN",
+            "US-VA",
+            "US-WV"
+          ],
+          "maximum": 243.49009386471477,
+          "time": 99.1342910646782,
+          "cost": 78.32086195821037,
+          "cumulative": [14, 151, 575, 986, 1360],
+          "unique": 17
+        }
+      ]
+    },
+    {
+      "trial": 3,
+      "workerMs": 112.80000001192093,
+      "roundTripMs": 160,
+      "denominator": 2790,
+      "budgets": [30, 60, 90, 120, 180],
+      "shared": 1335,
+      "partial": 0,
+      "origins": [
+        {
+          "id": "KGMU",
+          "count": 1348,
+          "percent": 48.31541218637993,
+          "municipalities": 913,
+          "states": [
+            "US-AL",
+            "US-GA",
+            "US-KY",
+            "US-NC",
+            "US-SC",
+            "US-TN",
+            "US-VA",
+            "US-WV"
+          ],
+          "maximum": 243.51033953434455,
+          "time": 98.17813443069046,
+          "cost": 77.46032098762142,
+          "cumulative": [25, 156, 526, 972, 1348],
+          "unique": 13
+        },
+        {
+          "id": "KGYH",
+          "count": 1346,
+          "percent": 48.24372759856631,
+          "municipalities": 912,
+          "states": [
+            "US-AL",
+            "US-GA",
+            "US-KY",
+            "US-NC",
+            "US-SC",
+            "US-TN",
+            "US-VA",
+            "US-WV"
+          ],
+          "maximum": 243.54341999514244,
+          "time": 97.50123109787307,
+          "cost": 76.85110798808577,
+          "cumulative": [22, 162, 541, 970, 1346],
+          "unique": 11
+        }
+      ]
+    }
+  ]
+}
