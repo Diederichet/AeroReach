@@ -102,6 +102,9 @@ test("navigates the catalog, comparison, library and methodology", async ({
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByLabel("Close dialog").click();
   await go("Aircraft comparison");
+  await page
+    .getByLabel("Comparison mode")
+    .selectOption("Simplified cruise only");
   await expect(page.getByRole("row")).toHaveCount(4);
   await go("Aircraft library");
   await expect(
@@ -511,4 +514,32 @@ test("compares departures on an identical filtered universe", async ({
     .getByRole("button", { name: /KAVL.*Asheville/ })
     .click();
   await expect(page.getByText(/Common denominator: 0 evaluated/)).toBeVisible();
+});
+
+test("compares aircraft, reopens assumptions and evaluates common budgets", async ({
+  page,
+}) => {
+  await page.goto("./#comparison");
+  await expect(
+    page.getByRole("rowheader", { name: "Final reserve margin (US gal)" }),
+  ).toBeVisible();
+  await page.getByLabel("Shared starting fuel (US gal)").fill("100");
+  await expect(
+    page.getByText("Starting fuel outside usable capacity.").first(),
+  ).toBeVisible();
+  await page.getByLabel("Starting fuel policy").selectOption("Full tanks");
+  await page.getByLabel("Comparison mode").selectOption("Assumptions");
+  await page.getByRole("button", { name: "Duplicate comparison" }).click();
+  await page.reload();
+  await page
+    .getByLabel("Open saved comparison")
+    .selectOption("My comparison (2)");
+  await expect(page.getByLabel("Comparison mode")).toHaveValue("Assumptions");
+  await page.getByLabel("Comparison mode").selectOption("Accessibility");
+  await expect(
+    page.getByRole("rowheader", { name: "Qualifying airports", exact: true }),
+  ).toBeVisible({ timeout: 20000 });
+  await expect(
+    page.getByRole("heading", { name: "Reachability contours" }),
+  ).toBeVisible();
 });

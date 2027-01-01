@@ -42,7 +42,7 @@ Open **Insights** and load an example. Change one input, then compare the update
 - **Overview** searches by code, city, airport or state. Zoom to reveal smaller facilities, inspect runway reporting and choose a departure. The map falls back to a bundled atlas when street tiles fail.
 - **Destination explorer** evaluates time, reserve, cost and runway constraints. Apply a scenario to update its shareable URL. Sorting precedes pagination. Search and status filters narrow the table while the summary retains its full denominator. Select a dot or row to transfer that route to the simulator.
 - **Trip simulator** builds a multi-stop itinerary with per-leg estimates, drag handles and keyboard-accessible move buttons. Adjust individual activities, purchases, prices and fees. Compare fuel-only, wet rental, dry rental or non-fuel operating costs; the expense report distinguishes consumed fuel from cash spent. Save, search, copy, rename, delete, import or export trips locally. Print the scenario summary or export the ledger.
-- **Aircraft comparison** isolates cruise-only estimates for three illustrative profiles. **Aircraft library** and **Methodology & sources** explain the inputs and their limitations.
+- **Aircraft comparison** opens Aircraft Intelligence. Compare a shared itinerary, a common accessibility budget or one aircraft under different assumptions. A separate simplified mode reproduces the three cruise-only estimates. See [comparison policies, metrics and reproducibility](docs/aircraft-intelligence.md). **Aircraft library** and **Methodology & sources** explain the inputs and their limitations.
 
 ## Architecture and technology
 

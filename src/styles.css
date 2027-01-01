@@ -1513,3 +1513,35 @@ dialog::backdrop {
 .trip-work summary meter {
   vertical-align: middle;
 }
+
+.intelligence fieldset {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin: 14px 0;
+  padding: 14px;
+  min-width: 0;
+}
+.intelligence legend {
+  font-weight: 650;
+  color: var(--pine);
+  padding: 0 5px;
+}
+.intelligence section,
+.intelligence .table-scroll {
+  min-width: 0;
+}
+.intelligence .table-scroll th[scope="row"] {
+  position: sticky;
+  left: 0;
+  background: #eff4f2;
+  min-width: 130px;
+}
+.intelligence .table-scroll td {
+  min-width: 115px;
+}
+.intelligence #aircraft-results {
+  scroll-margin-top: 80px;
+}
+.intelligence .text-link {
+  margin-top: 12px;
+}

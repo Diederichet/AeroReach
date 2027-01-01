@@ -23,7 +23,7 @@ const hubIcon = L.divIcon({
   iconSize: [30, 30],
   iconAnchor: [15, 15],
 });
-export function ContextLayer() {
+export function ContextLayer({ places = true }: { places?: boolean } = {}) {
   const [data, setData] = useState<FeatureCollection | null>(null);
   useEffect(() => {
     const ctrl = new AbortController();
@@ -39,6 +39,7 @@ export function ContextLayer() {
   return (
     <GeoJSON
       data={data}
+      filter={(feature) => places || feature.properties?.layer !== "places"}
       interactive={false}
       style={(f) =>
         f?.properties?.layer === "rivers"

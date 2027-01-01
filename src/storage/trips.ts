@@ -105,7 +105,7 @@ function validStop(s: Stop) {
     )
   );
 }
-function validTrip(t: Trip) {
+export function validTrip(t: Trip) {
   return (
     t &&
     (t.economics === undefined ||

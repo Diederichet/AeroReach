@@ -36,6 +36,7 @@ const DestinationExplorer = lazy(() =>
   })),
 );
 import { Insights } from "./ui/Insights";
+const AircraftIntelligence = lazy(() => import("./ui/AircraftIntelligence"));
 const pages = [
   { id: "overview", label: "Overview", icon: Grid2X2 },
   { id: "insights", label: "Insights", icon: Activity },
@@ -250,13 +251,19 @@ function Workspace({ data }: { data: Snapshot }) {
               onDeparture={origin}
             />
           ) : page.id === "comparison" ? (
-            <Scenarios
-              data={data}
-              origin={departure}
-              target={destination}
-              chooseOrigin={chooseOrigin}
-              chooseTarget={() => setModal({ kind: "destination" })}
-            />
+            <Suspense
+              fallback={<p role="status">Loading aircraft comparison…</p>}
+            >
+              <AircraftIntelligence data={data} trip={trip}>
+                <Scenarios
+                  data={data}
+                  origin={departure}
+                  target={destination}
+                  chooseOrigin={chooseOrigin}
+                  chooseTarget={() => setModal({ kind: "destination" })}
+                />
+              </AircraftIntelligence>
+            </Suspense>
           ) : page.id === "explorer" ? (
             <Suspense
               fallback={<p role="status">Loading destination explorer…</p>}

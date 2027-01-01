@@ -44,7 +44,11 @@ export function tripCsv(result: Result, cost?: ExpenseReport) {
     .map((row) => row.map(cell).join(","))
     .join("\r\n");
 }
-export function downloadTrip(body: string, format: "csv" | "json") {
+export function downloadTrip(
+  body: string,
+  format: "csv" | "json",
+  filename = "aeroreach-trip",
+) {
   const url = URL.createObjectURL(
     new Blob([body], {
       type: format === "csv" ? "text/csv" : "application/json",
@@ -52,7 +56,7 @@ export function downloadTrip(body: string, format: "csv" | "json") {
   );
   const a = document.createElement("a");
   a.href = url;
-  a.download = "aeroreach-trip." + format;
+  a.download = filename + "." + format;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

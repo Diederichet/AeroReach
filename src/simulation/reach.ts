@@ -1,6 +1,12 @@
 import { type Airport } from "../domain/models";
 import { type Profile } from "../domain/profiles";
-import { newTrip, defaultEconomics, type Field } from "../domain/trip";
+import {
+  newTrip,
+  defaultEconomics,
+  costModes,
+  type Field,
+  type Economics,
+} from "../domain/trip";
 import { expenses } from "./expenses";
 import { distanceNm } from "../geo/distance";
 import { simulate, belowReserve } from "./trip";
@@ -29,12 +35,14 @@ export const defaults = {
 export type Scenario = typeof defaults & {
   sameRunway?: boolean;
   hourlyUsd?: number;
+  costMode?: Economics["mode"];
   minMargin?: number;
   maxBurn?: number;
   maxNm?: number;
 };
 export function validSettings(s: Scenario) {
   return (
+    (s.costMode === undefined || costModes.includes(s.costMode)) &&
     [s.hourlyUsd, s.minMargin, s.maxBurn, s.maxNm].every(
       (n) => n === undefined || (Number.isFinite(n) && n >= 0),
     ) &&
@@ -62,11 +70,11 @@ export function explorerTrip(
   start = "2000-01-01T12:00",
 ) {
   const t = newTrip(s.origin, to, start);
-  if (s.hourlyUsd)
+  if (s.costMode || s.hourlyUsd)
     t.economics = {
       ...defaultEconomics,
-      mode: "Operating costs",
-      hourlyUsd: s.hourlyUsd,
+      mode: s.costMode ?? "Operating costs",
+      hourlyUsd: s.hourlyUsd ?? 0,
     };
   Object.assign(t, {
     startingGal: s.fuel,
@@ -123,7 +131,7 @@ function estimate(
     total: r.elapsedMin,
     engine: r.engineMin,
     burned: r.burnedGal,
-    cost: s.hourlyUsd ? expenses(trip, r).totalUsd : r.burnCost,
+    cost: s.costMode || s.hourlyUsd ? expenses(trip, r).totalUsd : r.burnCost,
     remaining: r.remainingGal,
     modeled: r.legs.reduce((d, l) => d + l.modeledNm, 0),
   };
