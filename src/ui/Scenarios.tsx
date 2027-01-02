@@ -402,6 +402,22 @@ export function Methodology({ data }: { data: Snapshot }) {
           OurAirports snapshot. A zero means no matching comments, not zero
           flights. Distance breaks ties.
         </p>
+        <h2>Scenario analysis</h2>
+        <p>
+          <a href="#analysis">Run a controlled experiment</a> on one selected
+          trip and the regional fixed-wing inventory. Each destination starts
+          with the same fuel. Counts include only completed one-way trips
+          meeting reserve, time and spending limits. Dry rental is charged by
+          engine time in addition to fuel consumed. A missing estimate leaves a
+          gap in the results.
+        </p>
+        <p>
+          Break-even distances follow a synthetic track along the selected
+          initial bearing. The model checks each aircraft’s climb and descent
+          transition because the time advantage can change direction. Saved
+          trips retain their own routes, activities and billing rules.
+          Simultaneous changes can affect several measures at once.
+        </p>
         <h2>Cartography</h2>
         <p>
           Street map ©{" "}

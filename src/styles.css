@@ -1545,3 +1545,146 @@ dialog::backdrop {
 .intelligence .text-link {
   margin-top: 12px;
 }
+
+.analysis-tabs {
+  margin: 0;
+}
+.analysis .analysis-tabs button[aria-pressed="true"],
+.analysis .trip-actions button[aria-pressed="true"]:hover:not(:disabled),
+.analysis .trip-actions .primary:hover:not(:disabled),
+.analysis .trip-actions .primary {
+  background: var(--pine);
+  color: white;
+}
+.analysis .content > h3 {
+  margin: 24px 0 12px;
+}
+.analysis .content > label,
+.analysis .table-scroll {
+  margin: 14px 0;
+}
+.analysis .content > label select,
+.analysis-head select,
+.analysis .range-inputs input {
+  padding: 10px;
+  border: 1px solid #bfcfc5;
+  border-radius: 6px;
+  background: white;
+  color: #263e35;
+  width: 100%;
+}
+.analysis-head label,
+.analysis .content > label {
+  min-width: 0;
+}
+.analysis .content > p + div:not(.inputs) {
+  margin-top: 14px;
+}
+.analysis section,
+.analysis fieldset,
+.analysis .inputs > *,
+.analysis .range-inputs > *,
+.analysis .table-scroll,
+.analysis-plot {
+  min-width: 0;
+}
+.analysis-head,
+.analysis label.filter-check {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+}
+.analysis-head strong {
+  font-size: 1.1rem;
+  color: #146153;
+}
+.analysis .range-inputs {
+  display: grid;
+  grid-template-columns: 2fr repeat(4, 1fr);
+  gap: 12px;
+}
+.analysis-charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.analysis-plot {
+  padding: 12px 0;
+}
+.analysis-plot p,
+.analysis caption {
+  font-size: 14px;
+  color: var(--muted);
+  text-align: left;
+  margin: 6px 0 14px;
+}
+.analysis .heat button {
+  border: 2px solid transparent;
+  width: 100%;
+  font-weight: bold;
+}
+.analysis .heat button[aria-pressed="true"] {
+  border-color: #bc5516;
+  box-shadow: inset 0 0 0 2px white;
+}
+.analysis .heat td {
+  padding: 2px;
+}
+.tornado {
+  position: relative;
+  height: 22px;
+  margin: 8px 0 16px;
+  background: linear-gradient(
+    to right,
+    #eef3ef 49.8%,
+    #4b655f 49.8% 50.2%,
+    #eef3ef 50.2%
+  );
+}
+.tornado i {
+  display: block;
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  min-width: 2px;
+  background: #167364;
+}
+#research {
+  scroll-margin-top: 88px;
+}
+.research > p {
+  margin: 10px 0 18px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.research article h3 {
+  margin: 0 0 12px;
+  font-size: 21px;
+}
+.research article table {
+  margin-bottom: 14px;
+}
+.research-bar {
+  display: block;
+  background: linear-gradient(#cae9df, #cae9df) left center no-repeat;
+  font-weight: 600;
+  text-align: right;
+  padding: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.research td {
+  width: 48%;
+}
+@media (max-width: 1050px) {
+  .analysis .range-inputs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .range-inputs label:first-child {
+    grid-column: 1/-1;
+  }
+  .analysis-charts {
+    grid-template-columns: 1fr;
+  }
+}

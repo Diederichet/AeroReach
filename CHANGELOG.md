@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0 — Aircraft Intelligence and scenario analysis
+
+- Added comparisons across two to seven profiles with fuel and reserve policies, itinerary and accessibility metrics, time and cost tradeoffs, saved comparisons and a preserved cruise-only baseline.
+- Added one- and two-variable sweeps across 15 inputs, cancellable worker calculations, accessible curves, heatmaps, tornado diagrams and trip tradeoff charts.
+- Added bounded break-even analysis for distance, incremental cost, fuel price, turnaround, time budget and starting fuel.
+- Added side-by-side comparison of saved itineraries with changed assumptions and a local JSON report containing both trip inputs.
+- Extended Insights with six reproducible regional studies and editable examples. Updated the methodology, architecture, screenshots and portfolio case study. Existing airport data, storage formats and engine compatibility are unchanged.
+
 ## 1.1.0 — Destination Intelligence
 
 - Added synchronized discovery cards, map and table views, editable time bands, cost and reserve-margin filters and local tagged destination collections.

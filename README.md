@@ -1,10 +1,30 @@
-# AeroReach 1.1.0 · Destination Intelligence
+# AeroReach 1.2.0 · Aircraft Intelligence and scenario analysis
 
 **How much of the Southeast can a traveler reach in three hours?** A circle drawn from cruise speed ignores the time spent on the ground, fuel needed to climb and the effect of wind on each route. AeroReach evaluates individual airports, explains exclusions and lets visitors audit a selected trip down to the minute and gallon.
 
 An educational browser simulator for exploring tradeoffs in regional travel. **Never use it for flight planning or navigation.**
 
 ![AeroReach desktop workspace showing the regional atlas, coverage and departure airport](docs/overview1440.png)
+
+## What changes when two limits move together?
+
+From Greenville Downtown, the model admits **973 airports** with 120 minutes and $100. Raising the spending cap to $120 alone adds none. Adding 30 minutes alone admits 37 more. Changing both limits adds **376**.
+
+Open **Insights → Six analytical studies → Which limits exclude destinations?** and choose **Test this scenario**. Select a heatmap cell to see how many airports and municipalities qualify, then change the output to inspect a single trip to Athens. The experiment uses a Cessna 172S in calm air with 24 US gal aboard, 4 in reserve, fuel at $6/US gal and no rental charge.
+
+[Portfolio case study](docs/portfolio-case-study.md) · [Reproduce all six investigations](docs/methodology.md#reproducing-the-six-investigations) · [Architecture](docs/architecture.md#scenario-analysis-and-saved-trips)
+
+![Sensitivity heatmap of time and spending limits with a baseline comparison](docs/analysis1440.png)
+
+**Scenario analysis** supports 15 inputs. Change one for a curve or two for a heatmap. Compare endpoint effects, inspect individual results and trace incomplete calculations. **Break-even** checks six thresholds and tradeoffs, including fuel price parity and the distance needed to save time. **Saved trips** compares two full itineraries and exports their inputs, changes and results as JSON.
+
+The six investigations cover speed per budget hour and dollar, engine-off turnaround, directional wind, overlapping limits, the starting-fuel plateau and changing departures. Open a study to run the scenario with your own assumptions.
+
+<details><summary>See the six-study workspace</summary>
+
+![Analytical studies of speed, turnaround, wind and budget constraints](docs/research1440.png)
+
+</details>
 
 ## Start with a question
 
@@ -25,7 +45,7 @@ Open **Insights** and load an example. Change one input, then compare the update
 <details>
 <summary>Mobile screenshots</summary>
 
-<img src="docs/overview390.png" width="310" alt="Overview and airport search on mobile"> <img src="docs/insights390.png" width="310" alt="Mobile study with assumptions and a link to the editable example">
+<img src="docs/overview390.png" width="310" alt="Overview and airport search on mobile"> <img src="docs/insights390.png" width="310" alt="Mobile study with assumptions and a link to the editable example"> <img src="docs/curve390.png" width="310" alt="Mobile cruise-speed sensitivity curve and baseline comparison">
 
 </details>
 
@@ -69,7 +89,11 @@ flowchart LR
   B --> C[Versioned airport JSON]
   C --> D[Static catalog adapter]
   D --> E[React and TypeScript workspace]
-  E --> F[Explorer and Insights workers]
+  E --> F[Explorer, comparison and studies workers]
+  F --> J[Bounded scenario sweeps]
+  J --> G
+  E --> K[Break-even and saved trip comparisons]
+  K --> G
   F --> G[Geometry and trip engine]
   E --> G
   E --> H[Leaflet maps and Recharts]
@@ -124,7 +148,7 @@ npm run test:e2e
 
 Vitest covers calculations and data contracts. Playwright starts the compiled preview under the project path and exercises desktop and mobile Chromium with external street tiles blocked.
 
-Destination Intelligence verification covers 67 TypeScript unit tests, 8 Python pipeline tests and 28 desktop/mobile Chromium cases, plus formatting, linting, strict type checking and the production build. The [audit baseline and hand reconciliation](docs/methodology.md#trip-intelligence-audit-and-study-baseline) document the original studies; the [expense model](docs/methodology.md#trip-expenses-cash-and-clocks) explains the difference between consumption and cash.
+Release verification covers 80 TypeScript unit tests, 8 Python pipeline tests and 34 desktop/mobile Chromium cases, plus formatting, linting, strict type checking and the production build. The [audit baseline and hand reconciliation](docs/methodology.md#trip-intelligence-audit-and-study-baseline) document the original studies. The [expense model](docs/methodology.md#trip-expenses-cash-and-clocks) explains the difference between consumption and cash.
 
 ## GitHub Pages deployment
 
@@ -137,4 +161,4 @@ Target URL: `https://ethandiederich.dev/aeroreach/`. This project deploys indepe
 
 ## Roadmap
 
-The source-difference reporting workflow is implemented. Next priorities include side-by-side saved itineraries and regional sensitivity analysis with explicit denominators. Nationwide coverage remains a benchmark candidate, not the default. See the [development roadmap](docs/roadmap.md).
+Next priorities include multi-stop sensitivity analysis, regional comparisons and stronger aircraft evidence. Multimodal transportation, live weather, automated airport pricing and route optimization remain future work. See the [development roadmap](docs/roadmap.md).

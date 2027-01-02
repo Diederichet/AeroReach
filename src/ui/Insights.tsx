@@ -12,6 +12,7 @@ import {
   type studies,
 } from "../simulation/studies";
 import { defaults } from "../simulation/reach";
+import { Investigations } from "./Investigations";
 import { fmt } from "./ui";
 import { PageTitle } from "./Scenarios";
 
@@ -70,8 +71,14 @@ export function Insights({
     <div className="trip-work">
       <PageTitle
         title="Insights"
-        description="Five experiments from Greenville Downtown (KGMU). Open any run to change the assumptions. Save your current trip first, as examples replace unsaved inputs."
+        description="Explore trips and regional access from Greenville Downtown (KGMU). Open any run to change the assumptions. Save your current trip first, as examples replace unsaved inputs."
       />
+      <div className="trip-actions">
+        <button onClick={() => document.getElementById("research")?.focus()}>
+          Six analytical studies ↓
+        </button>
+        <a href="#analysis">Build an experiment</a>
+      </div>
       <section className="brief">
         <span>01 / DESTINATION EXPLORER</span>
         <h2>How far can three hours take you?</h2>
@@ -195,6 +202,9 @@ export function Insights({
           </p>
           <div>{trip(leisurely, skyhawk, "Load longer stops")}</div>
         </article>
+      </div>
+      <div id="research" tabIndex={-1}>
+        <Investigations airports={airports} />
       </div>
     </div>
   );

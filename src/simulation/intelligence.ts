@@ -114,11 +114,23 @@ export function tripMetrics(
       travelers: c.travelers,
     },
   };
-  const r = simulate(t, e.profile, fields);
+  return itineraryMetrics(
+    t,
+    e.profile,
+    fields,
+    e.costMode === "Fuel only" || finite(e.rate),
+  );
+}
+export function itineraryMetrics(
+  t: Trip,
+  profile: Profile,
+  fields: Parameters<typeof simulate>[2],
+  complete = true,
+) {
+  const r = simulate(t, profile, fields);
   const eligible = r.legs.every(
     (l) => !belowReserve(l.beforePurchaseGal, t.reserveGal),
   );
-  const complete = e.costMode === "Fuel only" || finite(e.rate);
   const cost = complete ? expenses(t, r) : null;
   return {
     direct: r.legs.reduce((sum, l) => sum + l.directNm, 0),

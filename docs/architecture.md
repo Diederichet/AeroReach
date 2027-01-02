@@ -39,3 +39,28 @@ The present linear search and viewport filtering are appropriate for a regional 
 ## Reproducible studies
 
 Opening Insights launches a dedicated [worker](../src/simulation/studies.worker.ts). The [study definitions](../src/simulation/studies.ts) call the same candidate selector and eligibility function as Destination Explorer. Wind gains and losses compare eligibility for each airport individually. Trip examples clone the input itinerary before editing. Loading a reach example encodes the versioned settings in the query string before the hash. Only the settings are shared, so counts can change when the snapshot or profiles change.
+
+## Scenario analysis and saved trips
+
+`#analysis` lazy-loads the experiment editor and chart components. A hash suffix such as `#analysis/constraints` restores a named study from [shared definitions](../src/simulation/investigations.ts). An edited experiment lives in the current page. The link always opens the original assumptions.
+
+```mermaid
+flowchart TD
+  I[Insights presets] --> W[Studies worker]
+  E[Baseline and range editor] --> W
+  W --> S[Bounded grid and regional scan]
+  S --> R[Destination Explorer evaluator]
+  R --> T[Trip ledger and expenses]
+  B[Break-even calculations] --> A[Aircraft comparison metrics]
+  L[Two local trip snapshots] --> A
+  A --> T
+  W --> C[Charts and accessible tables]
+  L --> X[Local comparison report]
+  A --> X
+```
+
+- The worker accepts the original studies request, a regional investigation request or an explicit experiment. The editor validates grid size before dispatch. The worker repeats validation, checks the total candidate workload and caches identical input vectors for this run only. The origin and aircraft are fixed within a sweep.
+- Edits, cancellation and navigation terminate the obsolete worker. Each reply is associated with the submitted experiment object. A result can render only while that object still matches the current inputs. Metric selection and alternative selection reuse the returned samples.
+- The [regional scan](../src/simulation/sensitivity.ts) calls the production reach evaluator. It keeps airport identifiers for set comparisons, counts municipal pairs and groups exclusions by reason. The regular grid returns summary rows, endpoint tests and baseline curves. It does not send an entire flight ledger per candidate to React.
+- [Break-even calculations](../src/simulation/thresholds.ts) and [saved trip replays](../src/simulation/savedComparison.ts) involve bounded route calculations on the main thread. They reuse Aircraft Intelligence's itinerary metrics. Keeping each saved trip's billing basis avoids losing specified hours, activity costs and aircraft overrides. The application version can change independently of the compatible `trip-reach/1.1.0` engine identifier.
+- Reports download locally. They include both complete trip snapshots, changed fields and the current airport metadata. Existing trip storage and comparison import formats are unchanged. No service, account or external analysis endpoint is involved.

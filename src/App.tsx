@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { version } from "../package.json";
 import {
   Activity,
+  SlidersHorizontal,
   ArrowRight,
   BookOpen,
   ChartNoAxesColumn,
@@ -37,17 +38,20 @@ const DestinationExplorer = lazy(() =>
 );
 import { Insights } from "./ui/Insights";
 const AircraftIntelligence = lazy(() => import("./ui/AircraftIntelligence"));
+const ScenarioAnalysis = lazy(() => import("./ui/ScenarioAnalysis"));
 const pages = [
   { id: "overview", label: "Overview", icon: Grid2X2 },
   { id: "insights", label: "Insights", icon: Activity },
   { id: "trip", label: "Trip simulator", icon: Route },
   { id: "explorer", label: "Destination explorer", icon: Compass },
   { id: "comparison", label: "Aircraft comparison", icon: ChartNoAxesColumn },
+  { id: "analysis", label: "Scenario analysis", icon: SlidersHorizontal },
   { id: "library", label: "Aircraft library", icon: Plane },
   { id: "methodology", label: "Methodology & sources", icon: BookOpen },
 ];
 const currentPage = () =>
-  pages.find((p) => p.id === window.location.hash.slice(1)) ?? pages[0]!;
+  pages.find((p) => p.id === window.location.hash.slice(1).split("/")[0]) ??
+  pages[0]!;
 type Modal =
   | { kind: "departure" | "destination" | "inspect" }
   | { kind: "detail"; a: Airport }
@@ -56,6 +60,9 @@ function Workspace({ data }: { data: Snapshot }) {
   const [page, setPage] = useState(currentPage),
     [nav, setNav] = useState(false),
     [modal, setModal] = useState<Modal>(null);
+  const [study, setStudy] = useState(
+    () => window.location.hash.split("/")[1] ?? "",
+  );
   const [departure, setDeparture] = useState(() =>
     chooseDeparture(data.airports, readDeparture())!,
   );
@@ -76,6 +83,7 @@ function Workspace({ data }: { data: Snapshot }) {
   useEffect(() => {
     const change = () => {
       setPage(currentPage());
+      setStudy(window.location.hash.split("/")[1] ?? "");
       setNav(false);
       setModal(null);
       window.scrollTo(0, 0);
@@ -180,9 +188,9 @@ function Workspace({ data }: { data: Snapshot }) {
         </a>
         <nav aria-label="Main navigation">
           <div className="nav-group">WORKSPACE</div>
-          {navLinks(0, 5)}
+          {navLinks(0, 6)}
           <div className="nav-group">REFERENCE</div>
-          {navLinks(5, 7)}
+          {navLinks(6, 8)}
         </nav>
         <div className="side-bottom">
           <Database size={17} />
@@ -235,6 +243,10 @@ function Workspace({ data }: { data: Snapshot }) {
                 window.location.hash = "trip";
               }}
             />
+          ) : page.id === "analysis" ? (
+            <Suspense fallback={<p role="status">Loading analysis…</p>}>
+              <ScenarioAnalysis key={study} study={study} data={data} />
+            </Suspense>
           ) : page.id === "trip" ? (
             <TripSimulator
               airports={data.airports}

@@ -1,19 +1,22 @@
 # Development roadmap
 
-## Delivered foundation
+## Delivered
 
-Static regional inventory, reproducible airport/runway ingest, interactive map with local fallback, searchable metadata, great-circle travel estimates, time-budget exploration, comparable generic aircraft assumptions, tests and a Pages delivery workflow.
+- **Trip Intelligence** introduced multi-stop itineraries, destination activities, a continuous fuel ledger, editable performance evidence, expense and cash reporting, local clocks, print and portable trip snapshots.
+- **Destination Intelligence** added map, table and discovery views, time bands, runway-level filters, collections and common-universe departure comparisons. The [data review procedure](destination-intelligence.md) covers staged refreshes, source differences and regional benchmarks.
+- **Aircraft Intelligence and scenario analysis** added normalized comparisons for two to seven profiles, time and cost tradeoffs, controlled sweeps, break-even calculations, side-by-side saved trips and six reproducible investigations. The simplified cruise comparison remains available.
 
-The trip simulator now has versioned type-specific scenarios, independent stop activities, continuous fuel accounting, a wind triangle, browser saves and ledger exports. Destination Explorer evaluates the trip model against the regional inventory, with directional contours, sensitivity analyses and scenario transfer. The cruise-only comparisons remain available.
+## Next priorities
 
-## Next increments, in order
+1. Compare regions under equal budgets, showing filters, shared denominators and inventory dates. Extend sensitivity experiments to multi-stop itineraries with explicit purchase policies.
+2. Expand model-specific evidence for phase speeds, fuel flows and operating conditions. Preserve user overrides and historical snapshots.
+3. Before expanding geography, investigate the source exceptions and browser memory costs in the [US assessment](destination-intelligence.md). Measure partitioning and viewport reduction, and extend offline cartography.
 
-Trip Intelligence includes field-level aircraft evidence, independent vertical rates, study baselines, editable turnaround presets, four reproducible travel examples, expense and cash accounting, local timeline clocks, portable saved scenarios and print reporting. Side-by-side comparison of entire saved trips remains future work.
+## Longer-term investigations
 
-1. **Data refresh discipline (implemented).** Use the [candidate comparison and review procedure](destination-intelligence.md) before accepting changes. Individual runway records and optional same-runway filtering now accompany the regional inventory.
-2. **Model sensitivity.** Compare saved trip scenarios side by side.
-3. **Accessibility analytics.** Add region-to-region comparisons for equal budgets, reporting denominator, filters and snapshot date.
-4. **Geographic expansion (assessed, not released).** The US benchmark measured higher transfer, worker, rendering and memory costs and found invalid source widths. Prototype partitioning and viewport reduction, extend offline cartography and review source exceptions before changing the default geography.
-5. **Profile evidence.** Expand the coverage of model-specific operating conditions and fuel-flow references. Do not translate simulation outputs into operational recommendations.
+- **Multimodal transportation** would add access and transfer time to the airport-to-airport comparison.
+- **Live weather** would need timestamped observations, spatial assumptions and clear handling of stale data.
+- **Automated airport pricing** would require attributable prices, units, recency and a way to distinguish missing quotes from zero.
+- **Route optimization** would require explicit objectives and constraints, with comparisons against user-defined itineraries.
 
-These increments are not presented as available controls in the application.
+These remain research directions for an educational simulator. No output establishes operational suitability.
