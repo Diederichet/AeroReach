@@ -77,6 +77,7 @@ export function Insights({
         <button onClick={() => document.getElementById("research")?.focus()}>
           Six analytical studies ↓
         </button>
+        <a href="#analysis/constraints">Test time and spending limits</a>
         <a href="#analysis">Build an experiment</a>
       </div>
       <section className="brief">

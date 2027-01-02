@@ -216,3 +216,59 @@ it("reproduces six studies and the original regional baseline", () => {
     ...Array(6).fill(1851),
   ]);
 }, 20000);
+
+it("reconciles all 25 time and cost cells against independent flights and distinct municipality pairs", () => {
+  const e = preset("constraints");
+  const fields = inventory(data.airports);
+  const origin = fields.get(e.origin)!;
+  const result = sweep(e, data.airports);
+  const inventoryRows = data.airports.filter(
+    (a) => a.ident !== e.origin && a.type.endsWith("_airport"),
+  );
+  const { p, s } = settings(e, e.values);
+  const records = inventoryRows.flatMap((a) => {
+    const t = explorerTrip(s, a.ident);
+    try {
+      const r = simulate(t, p, fields);
+      if (r.remainingGal < e.values.reserve) return [];
+      return [
+        {
+          minutes: r.elapsedMin,
+          cost: expenses(t, r).totalUsd,
+          town: a.municipality?.trim()
+            ? JSON.stringify([a.region, a.municipality.trim().toUpperCase()])
+            : null,
+        },
+      ];
+    } catch {
+      return [];
+    }
+  });
+  expect(origin.ident).toBe("KGMU");
+  for (const cell of result.cells) {
+    const hits = records.filter(
+      (r) => r.minutes <= cell.x && r.cost <= cell.y!,
+    );
+    expect(cell.sample.count).toEqual(hits.length);
+    expect(cell.sample.towns).toEqual(
+      new Set(hits.map((r) => r.town).filter(Boolean)).size,
+    );
+  }
+  expect(result.baseline.towns).toBe(649);
+  expect(result.cells[18]?.sample.towns).toBe(914);
+  expect(
+    result.cells[18]!.sample.count! - result.cells[13]!.sample.count!,
+  ).toBe(339);
+});
+
+it("does not reuse a budget result across different flight assumptions", () => {
+  const e = preset("constraints");
+  e.x = { key: "fuel", min: 6, max: 26, step: 10 };
+  e.y = { key: "minutes", min: 0, max: 180, step: 90 };
+  const { cells } = sweep(e, airports);
+  for (const cell of cells) {
+    const other = experiment();
+    other.values = { ...e.values, fuel: cell.x, minutes: cell.y! };
+    expect(cell.sample).toEqual(sweep(other, airports).baseline);
+  }
+});

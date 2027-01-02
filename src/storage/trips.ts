@@ -7,6 +7,7 @@ import {
 } from "../domain/profiles";
 import {
   activities,
+  startMillis,
   billingBases,
   costModes,
   feeLabels,
@@ -119,12 +120,17 @@ export function validTrip(t: Trip) {
         ))) &&
     typeof t.departure === "string" &&
     typeof t.startUtc === "string" &&
+    Number.isFinite(startMillis(t.startUtc)) &&
     typeof t.roundTrip === "boolean" &&
     t.prices &&
     typeof t.prices === "object" &&
-    Object.values(t.prices).every(Number.isFinite) &&
+    !Array.isArray(t.prices) &&
+    Object.values(t.prices).every((v) => Number.isFinite(v) && v >= 0) &&
     Array.isArray(t.stops) &&
+    t.stops.length > 0 &&
     t.stops.every(validStop) &&
+    t.windFrom <= 360 &&
+    t.multiplier >= 1 &&
     validStop(t.returnStop) &&
     [
       t.startingGal,
@@ -135,7 +141,7 @@ export function validTrip(t: Trip) {
       t.windKt,
       t.windFrom,
       t.multiplier,
-    ].every(Number.isFinite)
+    ].every((v) => Number.isFinite(v) && v >= 0)
   );
 }
 export function readLibrary(): Library {

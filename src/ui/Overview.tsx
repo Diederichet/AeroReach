@@ -76,7 +76,10 @@ export function Overview({
         </a>
       </section>
       <div className="intro">
-        <b>Start with a question</b>
+        <b>Start with a study</b>
+        <a className="featured-link" href="#analysis/constraints">
+          What changes with 30 more minutes or $20?
+        </a>
         <a href="#insights">Try five examples →</a>
         <a href="#explorer">Explore time and fuel limits</a>
         <a href="#trip">Build a trip</a>

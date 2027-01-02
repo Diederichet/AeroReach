@@ -13,7 +13,20 @@ export function listComparisons() {
 }
 export function saveComparison(name: string, c: Comparison) {
   if (!name.trim()) throw Error("Enter a comparison name.");
-  localStorage.setItem(prefix + name.trim(), JSON.stringify(c));
+  const key = prefix + name.trim();
+  const existing = localStorage.getItem(key);
+  if (existing !== null) {
+    try {
+      parseComparison(existing, c.snapshot);
+    } catch {
+      throw Error(
+        "The existing comparison is unreadable or incompatible. Use a different name to preserve it.",
+      );
+    }
+  }
+  if (!validComparison(c))
+    throw Error("Complete the comparison settings before saving.");
+  localStorage.setItem(key, JSON.stringify(c));
 }
 export function openComparison(name: string, meta: Snapshot["meta"]) {
   return parseComparison(localStorage.getItem(prefix + name) ?? "", meta);
@@ -27,30 +40,32 @@ export function parseComparison(
     throw Error("Unsupported comparison or engine version.");
   if (JSON.stringify(c.snapshot) !== JSON.stringify(meta))
     throw Error("This comparison requires its original airport snapshot.");
-  if (
-    !["Time only", "Spending only", "Both budgets"].includes(c.limit) ||
-    !validTrip(c.trip) ||
-    !["Itinerary", "Accessibility", "Assumptions"].includes(c.mode) ||
-    ![
-      "Equal quantity",
-      "Equal percentage",
-      "Full tanks",
-      "Individual",
-    ].includes(c.policy) ||
-    !["Quantity", "Cruise minutes"].includes(c.reservePolicy) ||
-    ![c.quantity, c.percent, c.reserve, c.minutes, c.budget, c.travelers].every(
+  if (!validComparison(c)) throw Error("Invalid comparison settings.");
+  return c;
+}
+export function validComparison(c: Comparison) {
+  return (
+    ["Time only", "Spending only", "Both budgets"].includes(c.limit) &&
+    validTrip(c.trip) &&
+    ["Itinerary", "Accessibility", "Assumptions"].includes(c.mode) &&
+    ["Equal quantity", "Equal percentage", "Full tanks", "Individual"].includes(
+      c.policy,
+    ) &&
+    ["Quantity", "Cruise minutes"].includes(c.reservePolicy) &&
+    [c.quantity, c.percent, c.reserve, c.minutes, c.budget, c.travelers].every(
       finite,
-    ) ||
-    c.percent > 100 ||
-    !Number.isInteger(c.travelers) ||
-    c.travelers < 1 ||
-    !Array.isArray(c.entries) ||
-    c.entries.length < 2 ||
-    c.entries.length > 7 ||
-    !Number.isInteger(c.baseline) ||
-    !c.entries[c.baseline] ||
-    !c.entries.every(
+    ) &&
+    c.percent <= 100 &&
+    Number.isSafeInteger(c.travelers) &&
+    c.travelers >= 1 &&
+    Array.isArray(c.entries) &&
+    c.entries.length >= 2 &&
+    c.entries.length <= 7 &&
+    Number.isInteger(c.baseline) &&
+    !!c.entries[c.baseline] &&
+    c.entries.every(
       (e) =>
+        e &&
         validProfile(e.profile) &&
         costModes.includes(e.costMode) &&
         (e.rate === null || finite(e.rate)) &&
@@ -58,7 +73,5 @@ export function parseComparison(
         e.direction <= 360 &&
         e.multiplier >= 1,
     )
-  )
-    throw Error("Invalid comparison settings.");
-  return c;
+  );
 }

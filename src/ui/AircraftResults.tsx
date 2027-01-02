@@ -160,45 +160,62 @@ export function AircraftResults({ c, rows }: { c: Comparison; rows: Results }) {
   return (
     <>
       <Matrix labels={labels} rows={matrix} />
-      <h3>Elapsed time versus total cost</h3>
-      <p>
-        Lower values favor shorter or cheaper trips. Efficient points have no
-        compatible, fully priced alternative that matches or improves both
-        measures and improves at least one.
-      </p>
-      <ResponsiveContainer width="100%" height={300}>
-        <ScatterChart margin={{ bottom: 20, right: 25 }}>
-          <CartesianGrid />
-          <XAxis type="number" dataKey="time" name="Elapsed" unit=" min" />
-          <YAxis type="number" dataKey="cost" name="Cost" unit="$" />
-          <Tooltip
-            cursor={false}
-            content={({ payload }) =>
-              payload?.length ? (
-                <div className="panel content">
-                  {payload[0]?.payload.name} ·{" "}
-                  {format(payload[0]?.payload.time)} min · USD{" "}
-                  {format(payload[0]?.payload.cost)}
-                </div>
-              ) : null
-            }
-          />
-          <Legend />
-          <Scatter
-            name="Other priced trips"
-            data={points.filter((p) => !p.front)}
-            fill="#999"
-          />
-          <Scatter
-            name="Pareto frontier"
-            line
-            shape="diamond"
-            data={points.filter((p) => p.front).sort((a, b) => a.time - b.time)}
-            fill={colors[0]}
-          />
-        </ScatterChart>
-      </ResponsiveContainer>
-      <h3>Fuel burned</h3>
+      {!points.length && (
+        <p>
+          No reserve-compliant trip has a complete cost. Check fuel and hourly
+          rates in the matrix.
+        </p>
+      )}
+      {points.length > 0 && (
+        <>
+          <h3>Elapsed time versus total cost</h3>
+          <p>
+            Lower values favor shorter or cheaper trips. Efficient points have
+            no compatible, fully priced alternative that matches or improves
+            both measures and improves at least one.
+          </p>
+          <ResponsiveContainer width="100%" height={300}>
+            <ScatterChart margin={{ bottom: 20, right: 25 }}>
+              <CartesianGrid />
+              <XAxis type="number" dataKey="time" name="Elapsed" unit=" min" />
+              <YAxis
+                type="number"
+                dataKey="cost"
+                name="Cost"
+                tickFormatter={(n) => "$" + format(n)}
+              />
+              <Tooltip
+                cursor={false}
+                content={({ payload }) =>
+                  payload?.length ? (
+                    <div className="panel content">
+                      {payload[0]?.payload.name} ·{" "}
+                      {format(payload[0]?.payload.time)} min · USD{" "}
+                      {format(payload[0]?.payload.cost)}
+                    </div>
+                  ) : null
+                }
+              />
+              <Legend />
+              <Scatter
+                name="Other priced trips"
+                data={points.filter((p) => !p.front)}
+                fill="#999"
+              />
+              <Scatter
+                name="Pareto frontier"
+                line
+                shape="diamond"
+                data={points
+                  .filter((p) => p.front)
+                  .sort((a, b) => a.time - b.time)}
+                fill={colors[0]}
+              />
+            </ScatterChart>
+          </ResponsiveContainer>
+        </>
+      )}
+      <h3>Fuel burned (US gal)</h3>
       <Bars
         rows={rows.flatMap((r, i) =>
           r.trip ? [[labels[i]!, r.trip.burn] as [string, number]] : [],
@@ -379,34 +396,44 @@ function AccessResults({ c, rows, labels, matrix: status }: AccessProps) {
           </b>
         ))}
       </p>
-      <details>
-        <summary>
-          Shared by all {eligible.length} evaluated scenarios ({shared.length})
-        </summary>
-        {shared.join(", ") || "None"}
-      </details>
-      {rows.map((r, i) => {
-        if (!r.access) return null;
-        const unique = r.access.ids.filter(
-          (id) => sets.filter((s) => s.has(id)).length === 1,
-        );
-        const pair = base && compareSets(r.access.ids, base.ids);
-        return (
-          <details key={i}>
+      {eligible.length < 2 ? (
+        <p>
+          At least two compatible scenarios are required to identify shared and
+          exclusive destinations.
+        </p>
+      ) : (
+        <>
+          <details>
             <summary>
-              {labels[i]} · {unique.length} exclusive destinations
+              Shared by all {eligible.length} evaluated scenarios (
+              {shared.length})
             </summary>
-            <p>Exclusive · {unique.join(", ") || "None"}</p>
-            {pair &&
-              Object.entries(pair).map(([k, ids]) => (
-                <p key={k}>
-                  {k} versus baseline ({ids.length}) ·{" "}
-                  {ids.join(", ") || "None"}
-                </p>
-              ))}
+            {shared.join(", ") || "None"}
           </details>
-        );
-      })}
+          {rows.map((r, i) => {
+            if (!r.access) return null;
+            const unique = r.access.ids.filter(
+              (id) => sets.filter((s) => s.has(id)).length === 1,
+            );
+            const pair = base && compareSets(r.access.ids, base.ids);
+            return (
+              <details key={i}>
+                <summary>
+                  {labels[i]} · {unique.length} exclusive destinations
+                </summary>
+                <p>Exclusive · {unique.join(", ") || "None"}</p>
+                {pair &&
+                  Object.entries(pair).map(([k, ids]) => (
+                    <p key={k}>
+                      {k} versus baseline ({ids.length}) ·{" "}
+                      {ids.join(", ") || "None"}
+                    </p>
+                  ))}
+              </details>
+            );
+          })}
+        </>
+      )}
     </>
   );
 }

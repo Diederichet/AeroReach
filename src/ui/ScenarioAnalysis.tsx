@@ -247,7 +247,16 @@ export default function ScenarioAnalysis({
   data: Snapshot;
   study: string;
 }) {
-  const [e, set] = useState(() => preset(study));
+  const [original] = useState(() => preset(study));
+  const [e, set] = useState(original);
+  const flagship = study === "constraints";
+  const [expanded, expand] = useState(!flagship);
+  function reset() {
+    set(original);
+    receive(undefined);
+    run(original);
+    expand(!flagship);
+  }
   const [tab, show] = useState<(typeof tabs)[number]>("Sensitivity");
   const [picker, pick] = useState<"origin" | "target" | null>(null);
   const [catalog] = useState(() => {
@@ -318,8 +327,10 @@ export default function ScenarioAnalysis({
       <header className="page-title">
         <h1>Scenario analysis</h1>
         <p>
-          {title ??
-            "Test how one or two assumptions change a trip and its reachable destinations."}
+          {flagship
+            ? "Will another 30 minutes or $20 bring more airports within reach from Greenville Downtown?"
+            : (title ??
+              "Test how one or two assumptions change a trip and its reachable destinations.")}
         </p>
       </header>
       <div className="trip-actions analysis-tabs">
@@ -328,13 +339,16 @@ export default function ScenarioAnalysis({
             key={t}
             aria-pressed={tab === t}
             onClick={() => {
-              show(t);
-              if (busy) run(null);
+              if (t !== tab) {
+                show(t);
+                if (busy) run(null);
+              }
             }}
           >
             {t}
           </button>
         ))}
+        <a href="#insights">Explore studies</a>
       </div>
       {tab === "Saved trips" ? (
         <SavedAnalysis data={data} />
@@ -375,9 +389,11 @@ export default function ScenarioAnalysis({
             <p>
               One way · {display(e.values.minutes)} min · USD{" "}
               {display(e.values.budget)} · {display(e.values.fuel)} US gal
-              aboard · {display(e.values.reserve)} US gal reserve. Every
-              destination gets its own direct simulation with five minutes of
-              final processing.
+              aboard · {display(e.values.reserve)} US gal reserve · USD{" "}
+              {display(e.values.price)}/US gal · USD{" "}
+              {display(e.values.hourlyUsd)}/engine h. Each airport gets a
+              separate one-way trip. The selected airport supplies the detailed
+              trip measures.
             </p>
             <details>
               <summary>Baseline inputs and units</summary>
@@ -392,9 +408,10 @@ export default function ScenarioAnalysis({
                 ))}
               </div>
               <p>
-                Ground time splits equally between startup and landing.
-                Destination dwell is engine-off. Rental adds to consumed fuel.
-                Direct distance is scaled by the route multiplier.
+                Ground engine time splits equally between startup and landing.
+                Each trip adds five minutes of final processing. Destination
+                dwell is engine-off. Rental adds to consumed fuel. Direct
+                distance is scaled by the route multiplier.
               </p>
             </details>
           </section>
@@ -402,40 +419,59 @@ export default function ScenarioAnalysis({
             <Thresholds e={e} data={data} catalog={catalog} />
           ) : (
             <>
-              <section className="panel content">
+              <section className="panel content experiment">
                 <div className="analysis-head">
-                  <h2>Experiment range</h2>
-                  <label className="filter-check">
-                    <input
-                      type="checkbox"
-                      checked={!!e.y}
-                      onChange={(ev) =>
-                        patch({
-                          y: ev.target.checked
-                            ? axis(e.x.key === "wind" ? "fuel" : "wind")
-                            : undefined,
-                        })
-                      }
-                    />{" "}
-                    Second variable
-                  </label>
+                  <button
+                    aria-expanded={expanded}
+                    aria-controls="experiment-range"
+                    onClick={() => expand(!expanded)}
+                  >
+                    {expanded
+                      ? "Hide experiment range"
+                      : "Edit experiment range"}
+                  </button>
+                  <button disabled={busy && e === original} onClick={reset}>
+                    Reset scenario
+                  </button>
                 </div>
-                <Range
-                  name="First variable"
-                  a={e.x}
-                  value={e.values[e.x.key]}
-                  update={(x) => patch({ x })}
-                  baseline={(n) => input(e.x.key, n)}
-                />
-                {e.y && (
+                <div id="experiment-range" hidden={!expanded}>
+                  <p>
+                    Choose one or two variables. The increment sets the spacing
+                    between samples. Keep the grid at 49 combinations or fewer.
+                  </p>
+                  <div className="analysis-head">
+                    <label className="filter-check">
+                      <input
+                        type="checkbox"
+                        checked={!!e.y}
+                        onChange={(ev) =>
+                          patch({
+                            y: ev.target.checked
+                              ? axis(e.x.key === "wind" ? "fuel" : "wind")
+                              : undefined,
+                          })
+                        }
+                      />{" "}
+                      Second variable
+                    </label>
+                  </div>
                   <Range
-                    name="Second variable"
-                    a={e.y}
-                    value={e.values[e.y.key]}
-                    update={(y) => patch({ y })}
-                    baseline={(n) => input(e.y!.key, n)}
+                    name="First variable"
+                    a={e.x}
+                    value={e.values[e.x.key]}
+                    update={(x) => patch({ x })}
+                    baseline={(n) => input(e.x.key, n)}
                   />
-                )}
+                  {e.y && (
+                    <Range
+                      name="Second variable"
+                      a={e.y}
+                      value={e.values[e.y.key]}
+                      update={(y) => patch({ y })}
+                      baseline={(n) => input(e.y!.key, n)}
+                    />
+                  )}
+                </div>
                 {validation && <p role="alert">{validation}</p>}
                 <div className="trip-actions">
                   {busy ? (
@@ -455,14 +491,35 @@ export default function ScenarioAnalysis({
                     </button>
                   )}
                   <span role="status">
-                    {busy ? "Simulating…" : size + " samples · 49 maximum"}
+                    {busy
+                      ? "Simulating…"
+                      : result
+                        ? size + " samples ready"
+                        : validation
+                          ? "Edit the range to continue."
+                          : size + " samples · Run analysis to update results."}
                   </span>
+                  {result && (
+                    <button
+                      onClick={() =>
+                        document.getElementById("sensitivity-results")?.focus()
+                      }
+                    >
+                      Jump to results ↓
+                    </button>
+                  )}
                 </div>
               </section>
               {reply?.request === e && reply.error && (
                 <p role="alert">{reply.error}</p>
               )}
-              {result && <SweepResults e={e} result={result} />}
+              {result && (
+                <SweepResults
+                  e={e}
+                  result={result}
+                  flagship={flagship && e === original}
+                />
+              )}
             </>
           )}
         </>

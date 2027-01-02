@@ -136,6 +136,12 @@ function estimate(
     modeled: r.legs.reduce((d, l) => d + l.modeledNm, 0),
   };
 }
+// A budget can disqualify a completed trip without changing the ledger.
+export function budgetReasons(m: Estimate, s: Scenario, reasons: string[]) {
+  if (s.maxCost !== null && m.cost > s.maxCost + 1e-9)
+    reasons.push(s.hourlyUsd ? "Trip cost" : "Fuel cost");
+  if (duration(m, s) > s.minutes + 1e-8) reasons.push("Time budget");
+}
 export function evaluate(
   s: Scenario,
   p: Profile,
@@ -181,9 +187,7 @@ export function evaluate(
     if (belowReserve(m.remaining, s.reserve)) reasons.push("Fuel reserve");
     else if (s.minMargin && belowReserve(m.remaining, s.reserve + s.minMargin))
       reasons.push("Reserve margin");
-    if (s.maxCost !== null && m.cost > s.maxCost + 1e-9)
-      reasons.push(s.hourlyUsd ? "Trip cost" : "Fuel cost");
-    if (duration(m, s) > s.minutes + 1e-8) reasons.push("Time budget");
+    budgetReasons(m, s, reasons);
   } catch (e) {
     reasons.push(e instanceof Error ? e.message : "Unavailable estimate");
   }

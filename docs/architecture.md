@@ -1,6 +1,6 @@
 # Architecture
 
-AeroReach separates the **build-time data plane** from the **browser application**. The only required runtime origin is a static file host. There is no server-side simulation or user account.
+AeroReach prepares airport data at build time and runs simulations in the browser. The only required runtime origin is a static file host. There is no server-side simulation or user account.
 
 ```text
 OurAirports CSVs → pandas validation / regional filter / runway and comment aggregation
@@ -19,8 +19,8 @@ OurAirports CSVs → pandas validation / regional filter / runway and comment ag
 | [Domain](../src/domain/models.ts)                                                | Airport, snapshot and aircraft contracts, search, region labels and departure fallback. No React or browser dependency.                                                                                             |
 | [Geometry](../src/geo/distance.ts) · [simulation](../src/simulation/estimate.ts) | Pure functions with explicit units. Geographic reach is computed separately from aircraft assumptions.                                                                                                              |
 | [Integrations](../src/integrations/catalog.ts)                                   | Abortable static repository contract and OSM tile provider configuration. Snapshot metadata and records share a file so releases cannot accidentally mix during loading.                                            |
-| [Storage](../src/storage/preferences.ts)                                         | Optional versioned local-storage key; stores departure ident only. Storage failure is nonfatal.                                                                                                                     |
-| [UI](../src/ui) · [composition root](../src/App.tsx)                             | React controls session state, hash navigation, data loading/retry and dialogs. Leaflet owns projection and the viewport; Recharts loads on demand for the comparison view.                                          |
+| [Storage](../src/storage/preferences.ts)                                         | Separate versioned browser keys retain departure, trip and profile snapshots, destination collections and aircraft comparisons. Storage is optional.                                                                |
+| [UI](../src/ui) · [composition root](../src/App.tsx)                             | React controls session state, hash navigation, data loading/retry and dialogs. Leaflet owns projection and the viewport; Comparison and analysis charts load on demand.                                             |
 
 ## Runtime behavior
 
@@ -42,7 +42,7 @@ Opening Insights launches a dedicated [worker](../src/simulation/studies.worker.
 
 ## Scenario analysis and saved trips
 
-`#analysis` lazy-loads the experiment editor and chart components. A hash suffix such as `#analysis/constraints` restores a named study from [shared definitions](../src/simulation/investigations.ts). An edited experiment lives in the current page. The link always opens the original assumptions.
+`#analysis` lazy-loads the experiment editor and chart components. A hash suffix such as `#analysis/constraints` restores a named study from [shared definitions](../src/simulation/investigations.ts). An edited experiment lives in the current page. The link opens the original assumptions. Reset restores them and submits a fresh sweep. The featured study selects 150 minutes and $120 against a baseline of 120 minutes and $100.
 
 ```mermaid
 flowchart TD
@@ -59,8 +59,8 @@ flowchart TD
   A --> X
 ```
 
-- The worker accepts the original studies request, a regional investigation request or an explicit experiment. The editor validates grid size before dispatch. The worker repeats validation, checks the total candidate workload and caches identical input vectors for this run only. The origin and aircraft are fixed within a sweep.
+- The worker accepts the original studies request, a regional investigation request or an explicit experiment. The editor validates grid size before dispatch. The worker repeats validation, checks the total candidate workload and caches identical input vectors for this run only. The origin and aircraft are fixed within a sweep. If the axes vary only time or spending limits, the worker evaluates the candidate inventory once without those limits, retaining failures and reserve violations. Each sample applies the same budget checks as Destination Explorer to a copy of the reasons. The cache lives for one request. A change to any flight or price input bypasses this optimization.
 - Edits, cancellation and navigation terminate the obsolete worker. Each reply is associated with the submitted experiment object. A result can render only while that object still matches the current inputs. Metric selection and alternative selection reuse the returned samples.
 - The [regional scan](../src/simulation/sensitivity.ts) calls the production reach evaluator. It keeps airport identifiers for set comparisons, counts municipal pairs and groups exclusions by reason. The regular grid returns summary rows, endpoint tests and baseline curves. It does not send an entire flight ledger per candidate to React.
 - [Break-even calculations](../src/simulation/thresholds.ts) and [saved trip replays](../src/simulation/savedComparison.ts) involve bounded route calculations on the main thread. They reuse Aircraft Intelligence's itinerary metrics. Keeping each saved trip's billing basis avoids losing specified hours, activity costs and aircraft overrides. The application version can change independently of the compatible `trip-reach/1.1.0` engine identifier.
-- Reports download locally. They include both complete trip snapshots, changed fields and the current airport metadata. Existing trip storage and comparison import formats are unchanged. No service, account or external analysis endpoint is involved.
+- Reports download locally. They include both complete trip snapshots, changed fields and the current airport metadata. Existing trip storage and comparison import formats are unchanged. The library checks comparison settings before saving or reopening. An unreadable or incompatible entry is preserved if a save would replace it. No service, account or external analysis endpoint is involved.

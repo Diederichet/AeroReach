@@ -1,4 +1,10 @@
-import { activities, itinerary, type Field, type Trip } from "../domain/trip";
+import {
+  startMillis,
+  activities,
+  itinerary,
+  type Field,
+  type Trip,
+} from "../domain/trip";
 import {
   validProfile,
   fieldKeys,
@@ -103,11 +109,8 @@ export function simulate(
     throw new Error("Starting fuel and reserve cannot exceed usable capacity.");
   if (!Array.isArray(t.stops) || !t.stops.length)
     throw new Error("Add a destination.");
-  const startMs = Date.parse(t.startUtc + "Z");
-  if (
-    !Number.isFinite(startMs) ||
-    new Date(startMs).toISOString().slice(0, 16) !== t.startUtc
-  )
+  const startMs = startMillis(t.startUtc);
+  if (!Number.isFinite(startMs))
     throw new Error("Enter a valid UTC departure date and time.");
   function field(id: string) {
     const a = fields.get(id);

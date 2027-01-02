@@ -34,15 +34,19 @@ export function RegionalComparison({
   useEffect(() => {
     setReply({});
     if (!open || ids.length < 2) return;
+    let active = true;
     const worker = new Worker(
       new URL("../simulation/regional.worker.ts", import.meta.url),
       { type: "module" },
     );
-    worker.onmessage = (e) => setReply(e.data);
+    worker.onmessage = (e) => active && setReply(e.data);
     worker.onerror = () =>
-      setReply({ error: "Comparison worker unavailable." });
+      active && setReply({ error: "Comparison worker unavailable." });
     worker.postMessage([data.airports, s, profile, ids, filters, edges]);
-    return () => worker.terminate();
+    return () => {
+      active = false;
+      worker.terminate();
+    };
   }, [open, data, s, profile, ids, filters, edges]);
   const r = reply.comparison;
   function add(a: Airport) {

@@ -6,7 +6,15 @@ import {
   type Profile,
 } from "../domain/profiles";
 import { bearingTrue } from "../geo/distance";
-import { candidates, defaults, evaluate, type Scenario } from "./reach";
+import { municipalityKey } from "./discovery";
+import {
+  budgetReasons,
+  candidates,
+  defaults,
+  evaluate,
+  type Row,
+  type Scenario,
+} from "./reach";
 import { skyhawk } from "./studies";
 
 export const variables = {
@@ -170,6 +178,7 @@ export function scan(
   list: Airport[],
   fields: Fields,
   curves = false,
+  budgetCache?: Map<Airport, Row>,
 ) {
   const origin = fields.get(e.origin),
     target = fields.get(e.target);
@@ -204,10 +213,19 @@ export function scan(
         }
       : {}),
   };
+  const scenario = budgetCache
+    ? { ...s, minutes: Number.MAX_VALUE, maxCost: null }
+    : s;
   for (const a of list) {
-    const row = evaluate(s, p, origin, a, fields);
-    if (row.reasons.length) {
-      for (const reason of row.reasons) {
+    let row = budgetCache?.get(a);
+    if (!row) {
+      row = evaluate(scenario, p, origin, a, fields);
+      budgetCache?.set(a, row);
+    }
+    const reasons = budgetCache ? [...row.reasons] : row.reasons;
+    if (budgetCache && row.metrics) budgetReasons(row.metrics, s, reasons);
+    if (reasons.length) {
+      for (const reason of reasons) {
         if (reason === "Time budget") limits.time++;
         else if (reason === "Fuel cost" || reason === "Trip cost")
           limits.cost++;
@@ -219,7 +237,8 @@ export function scan(
       continue;
     }
     ids.push(a.ident);
-    if (a.municipality) towns.add(a.region + "|" + a.municipality);
+    const town = municipalityKey(a);
+    if (town) towns.add(town);
     const bearing = bearingTrue(origin, a);
     if (bearing != null) directions[Math.floor(((bearing + 45) % 360) / 90)]!++;
     if (curves)
@@ -238,7 +257,14 @@ export function sweep(e: Experiment, airports: Airport[]) {
     list = population(airports, e.origin);
   if ((x.length * Math.max(y.length, 1) + 5) * list.length > 180000)
     throw Error("Reduce the grid to stay under 180,000 airport evaluations.");
-  const baseline = scan(e, e.values, list, fields, true);
+  // Reuse completed and failed estimates only when no flight input varies.
+  const axes = [e.x, ...(e.y ? [e.y] : [])];
+  const budgetCache = axes.every(
+    (a) => a.key === "minutes" || a.key === "budget",
+  )
+    ? new Map<Airport, Row>()
+    : undefined;
+  const baseline = scan(e, e.values, list, fields, true, budgetCache);
   const cache = new Map<string, Sample>();
   const key = (v: Inputs) => keys.map((k) => v[k]).join("|");
   cache.set(key(e.values), baseline.sample);
@@ -247,7 +273,7 @@ export function sweep(e: Experiment, airports: Airport[]) {
       id = key(v);
     const cached = cache.get(id);
     if (cached) return cached;
-    const result = scan(e, v, list, fields).sample;
+    const result = scan(e, v, list, fields, false, budgetCache).sample;
     cache.set(id, result);
     return result;
   }
@@ -258,7 +284,7 @@ export function sweep(e: Experiment, airports: Airport[]) {
       sample: run({ [e.x.key]: a, ...(e.y ? { [e.y.key]: b } : {}) }),
     })),
   );
-  const influence = [e.x, ...(e.y ? [e.y] : [])].map((a) => ({
+  const influence = axes.map((a) => ({
     key: a.key,
     low: run({ [a.key]: a.min }),
     high: run({ [a.key]: a.max }),

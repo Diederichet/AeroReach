@@ -19,8 +19,15 @@ import {
 } from "../simulation/sensitivity";
 const fmt = (n?: number) =>
   n == null ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: 3 });
-const diff = (n?: number, b?: number) =>
-  n == null || b == null ? "—" : (n > b ? "+" : "") + fmt(n - b);
+const measure = (metric: Metric, n?: number) =>
+  metric === "cost" && n != null
+    ? n.toLocaleString("en-US", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })
+    : fmt(n);
+const diff = (metric: Metric, n?: number, b?: number) =>
+  n == null || b == null ? "—" : (n > b ? "+" : "") + measure(metric, n - b);
 type Point = { x: number; y?: number };
 function Plot({
   title,
@@ -57,7 +64,7 @@ function Plot({
       />
       <Tooltip
         formatter={(value, name) => [fmt(Number(value)), name]}
-        labelFormatter={(v) => x + " · " + fmt(Number(v))}
+        labelFormatter={(v) => (scatter ? "" : x + " · " + fmt(Number(v)))}
       />
     </>
   );
@@ -95,15 +102,36 @@ function Plot({
     </section>
   );
 }
-export function SweepResults({ e, result }: { e: Experiment; result: Sweep }) {
+export function SweepResults({
+  e,
+  result,
+  flagship,
+}: {
+  e: Experiment;
+  result: Sweep;
+  flagship: boolean;
+}) {
   const [metric, select] = useState<Metric>(
       e.x.key === "dwell" ? "groundShare" : "count",
     ),
-    [index, pick] = useState(result.cells.length - 1);
+    [index, pick] = useState(() =>
+      flagship
+        ? result.cells.findIndex((cell) => cell.x === 150 && cell.y === 120)
+        : result.cells.length - 1,
+    );
   const { cells, baseline, bins, x, y } = result;
   const first = variables[e.x.key],
     second = e.y && variables[e.y.key];
-  const selected = cells[index]!;
+  const selected = cells[index] ?? cells[cells.length - 1]!;
+  const timeOnly = flagship
+    ? cells.find((cell) => cell.x === 150 && cell.y === 100)?.sample.count
+    : undefined;
+  const moneyOnly = flagship
+    ? cells.find((cell) => cell.x === 120 && cell.y === 120)?.sample.count
+    : undefined;
+  const combined = flagship
+    ? cells.find((cell) => cell.x === 150 && cell.y === 120)?.sample.count
+    : undefined;
   const values = cells.flatMap((r) => r.sample[metric] ?? []);
   const min = Math.min(...values),
     max = Math.max(...values);
@@ -135,7 +163,9 @@ export function SweepResults({ e, result }: { e: Experiment; result: Sweep }) {
     <>
       <section className="panel content">
         <div className="analysis-head">
-          <h2>Sensitivity results</h2>
+          <h2 id="sensitivity-results" tabIndex={-1}>
+            Sensitivity results
+          </h2>
           <label>
             Output measure
             <select
@@ -150,13 +180,28 @@ export function SweepResults({ e, result }: { e: Experiment; result: Sweep }) {
             </select>
           </label>
         </div>
+        {metric === "count" &&
+          baseline.count != null &&
+          timeOnly != null &&
+          moneyOnly != null &&
+          combined != null && (
+            <p className="study-finding">
+              <strong>
+                {fmt(baseline.count)} airports fit 120 minutes and $100.
+              </strong>{" "}
+              Raising only the cap to $120 gives {fmt(moneyOnly)}. With 150
+              minutes, the count rises from {fmt(timeOnly)} at $100 to{" "}
+              {fmt(combined)} at $120. The extra $20 opens{" "}
+              {fmt(combined - timeOnly)} more choices at the longer time limit.
+            </p>
+          )}
         <p>
           {values.length} of {cells.length} combinations returned this measure.{" "}
           {values.length > 0 && (
             <>
               Sampled range{" "}
               <strong>
-                {fmt(min)} to {fmt(max)}
+                {measure(metric, min)} to {measure(metric, max)}
               </strong>
               .{" "}
             </>
@@ -182,13 +227,15 @@ export function SweepResults({ e, result }: { e: Experiment; result: Sweep }) {
           >
             <table className="heat">
               <caption>
-                {metrics[metric]} · darker cells indicate larger values. Select
-                a cell to compare.
+                {metrics[metric]} · {second} down, {first} across. Darker cells
+                indicate larger values. Select a cell to compare.
               </caption>
               <thead>
                 <tr>
-                  <th>
-                    {second} ↓ / {first} →
+                  <th scope="col">
+                    {e.y.key === "budget" && e.x.key === "minutes"
+                      ? "USD ↓ min →"
+                      : "↓ / →"}
                   </th>
                   {x.map((v) => (
                     <th key={v}>{fmt(v)}</th>
@@ -208,6 +255,7 @@ export function SweepResults({ e, result }: { e: Experiment; result: Sweep }) {
                       return (
                         <td key={a}>
                           <button
+                            aria-label={`${first} ${fmt(a)}, ${second} ${fmt(v)}, ${metrics[metric]} ${value == null ? "unavailable" : measure(metric, value)}`}
                             aria-pressed={n === index}
                             title={r.sample.status}
                             onClick={() => pick(n)}
@@ -215,11 +263,11 @@ export function SweepResults({ e, result }: { e: Experiment; result: Sweep }) {
                               background:
                                 value == null
                                   ? "#f2e7db"
-                                  : `hsl(166 49% ${95 - intensity * 71}%)`,
-                              color: intensity > 0.6 ? "white" : "#102825",
+                                  : `hsl(166 49% ${intensity > 0.7 ? 34 - (intensity - 0.7) * 40 : 95 - intensity * 53}%)`,
+                              color: intensity > 0.7 ? "white" : "#102825",
                             }}
                           >
-                            {fmt(value)}
+                            {measure(metric, value)}
                           </button>
                         </td>
                       );
@@ -238,9 +286,8 @@ export function SweepResults({ e, result }: { e: Experiment; result: Sweep }) {
           />
         )}
         <p>
-          Each point represents a simulated input. Changes between samples can
-          be uneven. Dashes mark unavailable outputs. Check the route status
-          below for exclusions.
+          Dashes mark unavailable outputs. Values between samples can change
+          unevenly. Route exclusions apply to the selected airport.
         </p>
         <h3>Baseline and alternative</h3>
         <label>
@@ -282,9 +329,9 @@ export function SweepResults({ e, result }: { e: Experiment; result: Sweep }) {
               {names.map((k) => (
                 <tr key={k}>
                   <th scope="row">{metrics[k]}</th>
-                  <td>{fmt(baseline[k])}</td>
-                  <td>{fmt(selected.sample[k])}</td>
-                  <td>{diff(selected.sample[k], baseline[k])}</td>
+                  <td>{measure(k, baseline[k])}</td>
+                  <td>{measure(k, selected.sample[k])}</td>
+                  <td>{diff(k, selected.sample[k], baseline[k])}</td>
                 </tr>
               ))}
             </tbody>
@@ -324,7 +371,7 @@ export function SweepResults({ e, result }: { e: Experiment; result: Sweep }) {
             </div>
           </details>
         )}
-        <h3>Parameter influence</h3>
+        <h3>Parameter influence at the endpoints</h3>
         <p>
           Each bar spans the changes at one input’s minimum and maximum with the
           others at baseline. The center is zero change in{" "}
@@ -364,8 +411,8 @@ export function SweepResults({ e, result }: { e: Experiment; result: Sweep }) {
               {influences.map((r) => (
                 <tr key={r.key}>
                   <th>{variables[r.key]}</th>
-                  <td>{diff(r.low, base)}</td>
-                  <td>{diff(r.high, base)}</td>
+                  <td>{diff(metric, r.low, base)}</td>
+                  <td>{diff(metric, r.high, base)}</td>
                 </tr>
               ))}
             </tbody>
@@ -374,6 +421,11 @@ export function SweepResults({ e, result }: { e: Experiment; result: Sweep }) {
       </section>
       <section className="panel content">
         <h2>Budget and trip tradeoffs</h2>
+        <p>
+          Budget curves use the baseline. Trip plots use {e.origin} → {e.target}{" "}
+          across all samples. Vary the route multiplier to change modeled
+          distance.
+        </p>
         <div className="analysis-charts">
           <Plot
             title="Accessibility over time"
@@ -457,7 +509,7 @@ export function SweepResults({ e, result }: { e: Experiment; result: Sweep }) {
                     <th>{fmt(r.x)}</th>
                     {second && <td>{fmt(r.y)}</td>}
                     {names.map((k) => (
-                      <td key={k}>{fmt(r.sample[k])}</td>
+                      <td key={k}>{measure(k, r.sample[k])}</td>
                     ))}
                     <td>{r.sample.status}</td>
                   </tr>

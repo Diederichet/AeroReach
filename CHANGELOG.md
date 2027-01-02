@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.1 — Stability and release quality
+
+- Linked the time and spending study from Overview and Insights. The study opens at 150 minutes and $120, includes a reset and presents the full 5 × 5 grid on a 390-pixel screen.
+- Reused candidate estimates in time and spending sweeps. Other changes still trigger fresh simulations. Guarded worker replies and clarified when Explorer results reflect previously applied settings.
+- Aligned municipality grouping with Destination Explorer. Case variants within a region count once. The featured baseline and alternative now report 649 and 914 municipalities. Airport counts and flight calculations are unchanged.
+- Required two compatible aircraft before reporting shared and exclusive destinations. Improved empty states, currency display, validation of stored inputs and protection of damaged comparison entries.
+- Updated the development test runner to resolve dependency advisories. Refreshed the [case study](docs/portfolio-case-study.md), screenshots and cost documentation. See the [release report](docs/release-1.2.1.md).
+
 ## 1.2.0 — Aircraft Intelligence and scenario analysis
 
 - Added comparisons across two to seven profiles with fuel and reserve policies, itinerary and accessibility metrics, time and cost tradeoffs, saved comparisons and a preserved cruise-only baseline.

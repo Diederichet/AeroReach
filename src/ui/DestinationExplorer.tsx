@@ -44,24 +44,26 @@ type Props = {
   transfer: (trip: ReturnType<typeof explorerTrip>, p: Profile) => void;
   baseline: React.ComponentProps<typeof CruiseExplorer>;
 };
-function initial(data: Snapshot): Scenario {
-  const fallback = {
+function defaultScenario(data: Snapshot): Scenario {
+  return {
     ...defaults,
     origin:
       data.airports.find((a) => a.ident === defaults.origin)?.ident ??
       data.airports[0]!.ident,
   };
+}
+function initial(data: Snapshot) {
   const raw = new URLSearchParams(location.search).get("reach");
   try {
     if (raw) {
       const s = JSON.parse(raw);
       if (s.version === 1 && validSettings(s.settings))
-        return s.settings as Scenario;
+        return { scenario: s.settings as Scenario, invalidLink: false };
     }
   } catch {
     /* Use local defaults when the URL is malformed. */
   }
-  return fallback;
+  return { scenario: defaultScenario(data), invalidLink: raw !== null };
 }
 const numbers = {
   minutes: "Maximum travel time (min)",
@@ -119,7 +121,9 @@ export function DestinationExplorer({
   baseline,
   append,
 }: Props) {
-  const [s, setScenario] = useState(() => initial(data)),
+  const [loaded] = useState(() => initial(data)),
+    [s, setScenario] = useState(loaded.scenario),
+    [invalidLink, warn] = useState(loaded.invalidLink),
     [draft, edit] = useState(s);
   const [catalog] = useState(() => {
     try {
@@ -202,6 +206,10 @@ export function DestinationExplorer({
       p &&
       data.airports.some((a) => a.ident === v.origin) &&
       validSettings(v) &&
+      (v.type === "all" ||
+        v.type === "fixed-wing" ||
+        Object.hasOwn(data.meta.byType, v.type)) &&
+      v.reserve <= v.fuel &&
       Math.max(v.fuel, v.reserve) <= p.capacity
     );
   };
@@ -224,11 +232,14 @@ export function DestinationExplorer({
     }: {
       data: Analysis | { id: string; count: number | null };
     }) => {
+      if (activeWorker.current !== worker) return;
       if ("rows" in reply) setResult(reply);
       else setComparison(reply);
     };
-    worker.onerror = () =>
-      fail("Analysis could not run. Reload the page to retry.");
+    worker.onerror = () => {
+      if (activeWorker.current === worker)
+        fail("Analysis could not run. Reload the page to retry.");
+    };
     worker.postMessage({
       airports: data.airports,
       scenario: s,
@@ -275,6 +286,16 @@ export function DestinationExplorer({
     [cohort, scope, band, edges, s, order],
   );
   const included = useMemo(() => rows.filter((r) => !r.reasons.length), [rows]);
+  const timeCounts = useMemo(
+    () =>
+      [...new Set([...edges, s.minutes])]
+        .sort((a, b) => a - b)
+        .map((minutes) => ({
+          minutes,
+          count: cohort.filter((r) => withinTime(r, s, minutes)).length,
+        })),
+    [cohort, edges, s],
+  );
   const chosen =
     selected && rows.some((r) => r.a.id === selected.a.id) ? selected : null;
   const states = [...new Set(included.map((r) => r.a.region))].sort();
@@ -283,9 +304,11 @@ export function DestinationExplorer({
   function patch(v: Partial<Scenario>) {
     edit({ ...draft, ...v });
   }
+  const dirty = JSON.stringify(s) !== JSON.stringify(draft);
   function apply() {
     if (!valid) return;
-    if (JSON.stringify(s) !== JSON.stringify(draft)) {
+    warn(false);
+    if (dirty) {
       setCompare("");
       setScenario({ ...draft });
     }
@@ -319,9 +342,16 @@ export function DestinationExplorer({
           </button>
         )}
         <h2>Travel assumptions</h2>
+        {invalidLink && (
+          <p role="alert">
+            The shared settings are invalid or unsupported. Showing the default
+            scenario. Apply to replace the link.
+          </p>
+        )}
         <p>
-          Change the inputs and apply to recalculate. Select a map dot or table
-          row to investigate a route.
+          Apply changes to recalculate. The optional trip cost limit covers fuel
+          consumed plus the entered hourly operating rate. This view assumes no
+          airport fees. Select a map dot or table row to inspect a route.
         </p>
         <div className="trip-actions">
           <button type="button" onClick={() => pick(true)}>
@@ -482,12 +512,32 @@ export function DestinationExplorer({
         </div>
         {!valid && (
           <p role="alert">
-            Check the airport, profile, quantities, wind direction and tank
-            capacity.
+            {draft.reserve > draft.fuel
+              ? "Reserve cannot exceed starting fuel."
+              : "Check the airport, airport type, profile, quantities, wind direction and usable tank capacity."}
+          </p>
+        )}
+        {dirty && activeValid && (
+          <p role="status">
+            Results still use the last applied settings. Apply changes to update
+            the estimates.
           </p>
         )}
         <button className="button primary" disabled={!valid}>
           Apply scenario
+        </button>{" "}
+        <button
+          type="button"
+          onClick={() => {
+            const next = defaultScenario(data);
+            edit(next);
+            setScenario(next);
+            setCompare("");
+            warn(false);
+            history.replaceState(null, "", location.pathname + "#explorer");
+          }}
+        >
+          Reset scenario
         </button>{" "}
         <small>
           Updates the shareable page URL. Custom aircraft require the same saved
@@ -504,18 +554,6 @@ export function DestinationExplorer({
             }}
           />
         </Dialog>
-      )}
-      {!activeValid && (
-        <button
-          className="button primary"
-          onClick={() => {
-            edit(defaults);
-            setScenario(defaults);
-            history.replaceState(null, "", location.pathname + "#explorer");
-          }}
-        >
-          Restore Greenville example
-        </button>
       )}
       {failure && <p role="alert">{failure}</p>}
       {!result && activeValid && !failure && (
@@ -948,7 +986,11 @@ export function DestinationExplorer({
                             r.metrics?.air,
                             r.metrics?.total,
                             r.metrics?.burned,
-                            r.metrics?.cost,
+                          ].map((v, i) => (
+                            <td key={i}>{f(v)}</td>
+                          ))}
+                          <td>{r.metrics?.cost.toFixed(2) ?? "—"}</td>
+                          {[
                             r.metrics?.remaining,
                             r.metrics
                               ? r.metrics.remaining - s.reserve
@@ -1002,22 +1044,19 @@ export function DestinationExplorer({
               <div>
                 <h3>Time-budget sensitivity</h3>
                 <ul>
-                  {[...new Set([...edges, s.minutes])]
-                    .sort((a, b) => a - b)
-                    .map((n) => (
-                      <li key={n}>
-                        {n} min ·{" "}
-                        {cohort.filter((r) => withinTime(r, s, n)).length}{" "}
-                        <meter
-                          aria-label={"Qualifying airports at " + n + " min"}
-                          value={
-                            cohort.filter((r) => withinTime(r, s, n)).length
-                          }
-                          max={Math.max(1, cohort.length)}
-                        />
-                        airports
-                      </li>
-                    ))}
+                  {timeCounts.map(({ minutes, count }) => (
+                    <li key={minutes}>
+                      {minutes} min · {count}{" "}
+                      <meter
+                        aria-label={
+                          "Qualifying airports at " + minutes + " min"
+                        }
+                        value={count}
+                        max={Math.max(1, cohort.length)}
+                      />{" "}
+                      airports
+                    </li>
+                  ))}
                 </ul>
               </div>
             </div>

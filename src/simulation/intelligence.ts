@@ -1,6 +1,7 @@
 import type { Airport, Snapshot } from "../domain/models";
 import { profiles, type Profile } from "../domain/profiles";
 import { defaultEconomics, type Trip, type Economics } from "../domain/trip";
+import { municipalityKey } from "./discovery";
 import { expenses } from "./expenses";
 import { simulate, belowReserve } from "./trip";
 import {
@@ -80,6 +81,13 @@ export const finite = (v: unknown): v is number =>
   typeof v === "number" && Number.isFinite(v) && v >= 0;
 export function normalized(c: Comparison, e: Entry) {
   const p = e.profile;
+  if (
+    c.policy === "Equal percentage" &&
+    (!finite(c.percent) || c.percent > 100)
+  )
+    throw Error("Enter a tank fill between 0 and 100%.");
+  if (e.costMode !== "Fuel only" && e.rate !== null && !finite(e.rate))
+    throw Error("Enter a nonnegative hourly rate or leave it blank.");
   const startingGal =
     c.policy === "Individual"
       ? e.fuel
@@ -243,11 +251,8 @@ export function access(
         ? recount({ fuel: e.profile.capacity })
         : selected.length,
     ids: selected.map((r) => r.a.ident),
-    municipalities: new Set(
-      selected
-        .filter((r) => r.a.municipality)
-        .map((r) => r.a.region + "|" + r.a.municipality),
-    ).size,
+    municipalities: new Set(selected.flatMap((r) => municipalityKey(r.a) ?? []))
+      .size,
     states: new Set(selected.map((r) => r.a.region)).size,
     max: selected.length
       ? selected.reduce((v, r) => Math.max(v, r.metrics!.modeled), 0)

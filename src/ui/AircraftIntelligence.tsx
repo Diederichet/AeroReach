@@ -11,6 +11,7 @@ import {
 } from "../simulation/intelligence";
 import { readLibrary } from "../storage/trips";
 import {
+  validComparison,
   listComparisons,
   openComparison,
   parseComparison,
@@ -107,30 +108,9 @@ export default function AircraftIntelligence({
   const patch = (v: Partial<Comparison>) => set({ ...c, ...v });
   const update = (i: number, v: Partial<Entry>) =>
     patch({ entries: c.entries.map((r, j) => (i === j ? { ...r, ...v } : r)) });
-  const inputsValid =
-    [
-      c.quantity,
-      c.percent,
-      c.reserve,
-      c.minutes,
-      c.budget,
-      c.travelers,
-      c.trip.windKt,
-      c.trip.windFrom,
-      ...c.entries.flatMap((r) => [r.wind, r.direction, r.multiplier, r.fuel]),
-    ].every((v) => Number.isFinite(v) && v >= 0) &&
-    c.percent <= 100 &&
-    c.travelers >= 1 &&
-    Number.isInteger(c.travelers) &&
-    c.trip.windFrom <= 360 &&
-    c.entries.every(
-      (r) =>
-        r.direction <= 360 &&
-        r.multiplier >= 1 &&
-        (r.rate === null || r.rate >= 0),
-    );
+  const inputsValid = validComparison(c);
   const canAnalyze =
-    Number.isInteger(c.travelers) &&
+    Number.isSafeInteger(c.travelers) &&
     c.travelers > 0 &&
     (c.mode !== "Accessibility" ||
       ([c.minutes, c.budget, c.trip.windKt, c.trip.windFrom].every(
@@ -139,21 +119,23 @@ export default function AircraftIntelligence({
         c.trip.windFrom <= 360));
   useEffect(() => {
     if (simple || !canAnalyze) return;
+    let active = true;
     const worker = new Worker(
       new URL("../simulation/regional.worker.ts", import.meta.url),
       { type: "module" },
     );
     worker.onmessage = (e) => {
-      receive({ request: c, ...e.data });
+      if (active) receive({ request: c, ...e.data });
       worker.terminate();
     };
     worker.onerror = () =>
-      receive({ request: c, error: "Could not run comparison." });
+      active && receive({ request: c, error: "Could not run comparison." });
     const timer = setTimeout(
       () => worker.postMessage({ aircraft: [c, data.airports] }),
       180,
     );
     return () => {
+      active = false;
       clearTimeout(timer);
       worker.terminate();
     };
@@ -444,7 +426,7 @@ export default function AircraftIntelligence({
                         change={(wind) => update(i, { wind })}
                       />
                       <Num
-                        label="Wind from (°)"
+                        label="Wind from (° true)"
                         value={r.direction}
                         max={360}
                         change={(direction) => update(i, { direction })}
@@ -515,6 +497,12 @@ export default function AircraftIntelligence({
               {c.engine} · {data.meta.retrieved} snapshot · Saves include
               complete aircraft, itinerary and policy inputs.
             </p>
+            {!inputsValid && (
+              <p role="alert">
+                Saving and export require complete settings. Check all
+                comparison inputs and the original trip in Trip Simulator.
+              </p>
+            )}
             <label>
               Comparison name
               <input value={name} onChange={(e) => rename(e.target.value)} />

@@ -385,17 +385,32 @@ export function Methodology({ data }: { data: Snapshot }) {
         </p>
         <h2>Simulation assumptions</h2>
         <p>
-          Distance uses the haversine formula on a mean-radius Earth. Hours =
-          nautical miles ÷ cruise knots. US gallons = hours × fuel burn. Fuel
-          cost = gallons × the scenario fuel price. No rounding occurs until
-          display.
+          Distance uses the haversine formula on a mean-radius Earth. For the
+          simplified cruise comparison, hours = nautical miles ÷ cruise knots.
+          US gallons = hours × fuel burn. Fuel cost = gallons × the scenario
+          fuel price. No rounding occurs until display.
         </p>
         <p>
           Destination Explorer runs each candidate through the trip simulator
           with wind, phase-specific speeds, ground time and a continuous fuel
           inventory. The return leg uses its own bearing. Time, reserve, cost
-          and airport filters determine inclusion. The cruise-only baseline uses
-          the simpler equations above.
+          and airport filters determine inclusion. Explorer costs combine fuel
+          consumed with any entered non-fuel rate per engine hour. Airport fees
+          are zero in this view.
+        </p>
+        <p>
+          In Trip Simulator, enter airport fees for each stop and choose fuel
+          only, operating costs, dry rental or wet rental. Wet rates include
+          fuel and add unreimbursed purchases. All prices, fees and hourly rates
+          are illustrative or user-entered. OurAirports supplies inventory
+          observations. It does not set your costs.
+        </p>
+        <p>
+          Open the aircraft profile in Trip Simulator for the evidence behind
+          each value. Many climb, descent and fuel-flow assumptions are
+          provisional. The inventory covers ten southeastern states. These
+          comparisons omit ground transfers, live weather, weight and balance
+          and operational suitability.
         </p>
         <p>
           Discussion volume ranks airports by the number of comments in the

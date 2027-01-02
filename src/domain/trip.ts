@@ -85,6 +85,12 @@ export interface Trip {
   final: number;
   prices: Record<string, number>;
 }
+export function startMillis(utc: string) {
+  const ms = Date.parse(utc + "Z");
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 16) === utc
+    ? ms
+    : NaN;
+}
 export function newTrip(from: string, to: string, startUtc: string): Trip {
   return {
     departure: from,

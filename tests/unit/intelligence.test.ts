@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import type { Snapshot } from "../../src/domain/models";
 import {
@@ -20,7 +20,8 @@ import {
   candidates,
   contour,
 } from "../../src/simulation/reach";
-import { parseComparison } from "../../src/storage/comparisons";
+import { experiment, sweep } from "../../src/simulation/sensitivity";
+import { parseComparison, saveComparison } from "../../src/storage/comparisons";
 const data: Snapshot = JSON.parse(
   readFileSync("public/data/airports.json", "utf8"),
 );
@@ -206,4 +207,66 @@ it("keeps a single budget independent of the unused limit and isolates sensitivi
   expect(timed.costCurve.every((n) => n === null)).toBe(true);
   c.limit = "Both budgets";
   expect(analyze(c, airports)[0]?.error).toMatch(/hourly rate/);
+});
+
+it("rejects incomplete serialized trip inputs and preserves explicit zero prices", () => {
+  const c = setup();
+  c.trip.prices.KGMU = 0;
+  expect(parseComparison(JSON.stringify(c), data.meta)).toEqual(c);
+  for (const patch of [
+    { stops: [] },
+    { prices: [] },
+    { windFrom: 361 },
+    { multiplier: 0.5 },
+    { preflight: -1 },
+    { prices: { KGMU: -1 } },
+    { startUtc: "2026-02-30T12:00" },
+  ]) {
+    expect(() =>
+      parseComparison(
+        JSON.stringify({ ...c, trip: { ...c.trip, ...patch } }),
+        data.meta,
+      ),
+    ).toThrow(/settings/);
+  }
+  expect(() =>
+    parseComparison(
+      JSON.stringify({ ...c, entries: [null, c.entries[1]] }),
+      data.meta,
+    ),
+  ).toThrow(/settings/);
+});
+
+it("keeps an incompatible saved comparison intact on same-name saves", () => {
+  const original = JSON.stringify({ ...setup(), engine: "future" });
+  const setItem = vi.fn();
+  vi.stubGlobal("localStorage", { getItem: () => original, setItem });
+  try {
+    expect(() => saveComparison("Work", setup())).toThrow(/different name/);
+    expect(setItem).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("groups case variants only within one region across both comparison modes", () => {
+  const c = setup();
+  const sample = airports.map((a, i) => ({
+    ...a,
+    region: i === 3 ? "US-GA" : "US-SC",
+    municipality: i % 2 ? "LaGrange" : " lagrange ",
+  }));
+  const dest = sample.filter((a) => a.ident !== "KGMU");
+  dest[0]!.region = dest[1]!.region = "US-GA";
+  dest[0]!.municipality = "LaGrange";
+  dest[1]!.municipality = " lagrange ";
+  dest[2]!.region = "US-SC";
+  c.mode = "Accessibility";
+  c.quantity = 40;
+  const r = analyze(c, sample)[0]!.access!;
+  expect(r.ids).toHaveLength(3);
+  expect(r.municipalities).toBe(2);
+  const e = experiment();
+  e.values.fuel = 40;
+  expect(sweep(e, sample).baseline.towns).toBe(2);
 });

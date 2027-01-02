@@ -257,6 +257,7 @@ export function TripSimulator({
               {label}
             </button>
           ))}
+          <a href="#comparison">Compare aircraft</a>
         </nav>
         <label>
           Load example

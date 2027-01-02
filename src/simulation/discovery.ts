@@ -49,14 +49,14 @@ export function filterAirports(airports: Airport[], f: DiscoveryFilter) {
   );
   return f.query.trim() ? searchAirports(subset, f.query) : subset;
 }
-const municipalityKey = (a: Airport) =>
-  JSON.stringify([a.region, a.municipality?.trim().toLocaleLowerCase("en")]);
+export function municipalityKey(a: Airport) {
+  const town = a.municipality?.trim().toLowerCase();
+  return town ? a.region + "|" + town : null;
+}
 export function groups(rows: Row[]) {
   const result = new Map<string, Row[]>();
   for (const row of rows) {
-    const key = row.a.municipality
-      ? municipalityKey(row.a)
-      : "unknown:" + row.a.id;
+    const key = municipalityKey(row.a) ?? "unknown:" + row.a.id;
     const group = result.get(key);
     if (group) group.push(row);
     else result.set(key, [row]);
@@ -102,9 +102,8 @@ export function compareOrigins(
       id,
       count: hits.length,
       percent: universe.length ? (100 * hits.length) / universe.length : null,
-      municipalities: new Set(
-        hits.filter((r) => r.a.municipality).map((r) => municipalityKey(r.a)),
-      ).size,
+      municipalities: new Set(hits.flatMap((r) => municipalityKey(r.a) ?? []))
+        .size,
       states: [...new Set(hits.map((r) => r.a.region))].sort(),
       maximum: hits.reduce<number | null>(
         (max, r) => Math.max(max ?? 0, r.metrics!.modeled),
